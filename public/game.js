@@ -381,7 +381,7 @@ async function askVoice(reply, opening) {
     G.anx = clamp(G.anx + v.anxietyDelta, 0, 100);
     if (v.anxietyDelta > 0) G.scene.spikeAt = G.et - 1.2;
     G.replies.push({ task: o.id, text: reply, kind: v.kind });
-    verdict(v.coachNote, good, `${v.kind.replace(/_/g, " ")} ${v.anxietyDelta > 0 ? "+" : ""}${v.anxietyDelta}`);
+    verdict(String(v.coachNote || "").replace(/[\s"'`\]\[{},]+$/, ""), good, `${v.kind.replace(/_/g, " ")} ${v.anxietyDelta > 0 ? "+" : ""}${v.anxietyDelta}`);
   } else if (!opening) {
     G.anx = Math.min(Math.max(G.anx, 94), G.anx + 3 * G.urge);
   }
