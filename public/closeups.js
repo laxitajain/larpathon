@@ -52,9 +52,9 @@ function bigFace(x, y, scale, face, outfit) {
 // the Voice: lurks in every close-up during the OCD moment, bigger when anxiety is high
 function lurkingVoice(s) {
   if (!(s.mode === "exposure" || s.mode === "relief")) return;
-  const a = s.anx / 100, sc = 2 + Math.round(a * 3);
+  const a = s.anx / 100, sc = 2 + Math.round(a * 2);
   ctx.globalAlpha = 0.35 + 0.6 * a;
-  const x = 236 - 16 * sc - a * 30, y = 30 + Math.sin(s.t * 2.5) * 3 + (1 - a) * 10;
+  const x = 252 - 16 * sc + Math.sin(s.t * 1.7) * 2, y = 28 + Math.sin(s.t * 2.5) * 3 + (1 - a) * 10;
   ctx.drawImage(voiceSprite(), Math.round(x), Math.round(y), 16 * sc, 12 * sc);
   ctx.globalAlpha = 1;
 }
