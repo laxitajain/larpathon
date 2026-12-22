@@ -1,4 +1,6 @@
-# One More Check 🔁
+<p align="center"><img src="public/logo-512.png" alt="One More Check logo: a pink brain with a black infinity loop" width="180" /></p>
+
+<h1 align="center">One More Check</h1>
 
 **A morning with my OCD, as a playable retro game.** Built for LARPATHON (Dec 22, 2026).
 
