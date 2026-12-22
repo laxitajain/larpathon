@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>One More Check: a morning with OCD</title>
   <meta name="description" content="A retro game about getting out the door with OCD: brushing, washing, skincare, socks, the stove, the keys, the door. An AI plays the voice in her head." />
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔁</text></svg>" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/logo-32.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/logo-192.png" />
+  <link rel="apple-touch-icon" href="/logo-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=VT323&display=swap" rel="stylesheet" />
@@ -51,20 +53,22 @@
   <!-- GAME -->
   <section id="screen-game" class="screen">
     <div id="frame">
+      <div id="arena-row">
+      <aside id="stats" class="panel-brown">
+        <div class="portrait"><canvas id="portrait" width="16" height="13"></canvas></div>
+        <div class="clockbox"><span class="coin">◷</span><span id="clock">7:30</span><small id="ampm">AM</small></div>
+        <small class="leave">OUT BY 8:45</small>
+        <div class="vbars">
+          <div class="vcol"><div class="vbar red"><div id="anx-fill"></div></div><span>ANXIETY</span></div>
+          <div class="vcol"><div class="vbar blue"><div id="urge-fill"></div></div><span>OCD<br />VOLUME</span></div>
+        </div>
+      </aside>
       <div id="viewport">
         <canvas id="world" width="256" height="144"></canvas>
         <div id="vignette"></div>
         <div id="echoes"></div>
 
         <div id="hud">
-          <div class="hud-left panel-brown">
-            <div class="portrait"><canvas id="portrait" width="16" height="13"></canvas></div>
-            <div class="bars">
-              <div class="bar red"><div id="anx-fill"></div><span>ANXIETY</span></div>
-              <div class="bar blue"><div id="urge-fill"></div><span>OCD VOLUME</span></div>
-              <div class="clockbox"><span class="coin">◷</span><span id="clock">7:30</span><small id="ampm">AM</small><small class="leave">OUT BY 8:45</small></div>
-            </div>
-          </div>
           <div class="hud-right">
             <div id="hearts" title="Energy: every compulsion costs half a heart"></div>
             <div class="objective panel-brown"><span class="tri">▶</span><span id="obj-label">Get out of bed</span></div>
@@ -74,9 +78,11 @@
         <div id="bubble" class="hidden"><span id="bubble-text">…</span></div>
         <div id="toast" class="hidden"></div>
       </div>
+      </div>
 
       <!-- lower deck: changes with game state -->
       <div id="deck">
+        <button id="btn-help" class="btn" title="Help, story and inspiration" aria-label="Help"><span>?</span></button>
         <div id="deck-explore" class="deck-pane">
           <div class="touch">
             <button class="btn sq" data-hold="left">◀</button>
@@ -139,6 +145,41 @@
       <button id="btn-replay" class="btn big">↻ PLAY THE MORNING AGAIN</button>
     </div>
   </section>
+
+  <!-- HELP POP-UP -->
+  <div id="help" class="hidden" role="dialog" aria-modal="true" aria-labelledby="help-title">
+    <div class="help-card panel-cream">
+      <div class="help-band"><h2 id="help-title">HOW IT WORKS</h2><button id="help-close" class="btn tiny" aria-label="Close">✕</button></div>
+      <div class="help-body">
+        <h3>▶ HOW TO PLAY</h3>
+        <ul>
+          <li><span class="cap">◀</span> <span class="cap">▶</span> or <span class="cap">A</span> <span class="cap">D</span> to walk. <span class="cap">E</span> or <span class="cap">SPACE</span> to interact when you reach the bouncing <b class="gold">▼</b>.</li>
+          <li>Every task opens a close-up mini-game: alternate ◀ ▶ to brush, hold E to scrub, press 1·2·3 in order for skincare, mash E to mop, and so on.</li>
+          <li>When a task is done, <b>the voice</b> (OCD) speaks up and anxiety spikes. Now you choose:</li>
+        </ul>
+        <div class="help-grid">
+          <div><b class="red">↻ COMPULSION</b><p>Redo the task. Anxiety drops instantly, but it costs clock minutes and half a heart, and the doubt comes back <em>higher</em>. The voice gets louder.</p></div>
+          <div><b class="green">… LET IT BE</b><p>Do nothing. Anxiety peaks, then slowly fades on its own. When it bottoms out, the urge has passed and the voice gets quieter.</p></div>
+          <div><b class="navy">💬 TALK BACK</b><p>Type a reply (or tap a suggestion). The AI judges it: arguing or seeking reassurance feeds the doubt, accepting uncertainty starves it.</p></div>
+        </div>
+        <ul>
+          <li><b>Goal:</b> get Lax out the door by <b>8:45 AM</b> with energy (hearts) left for work.</li>
+          <li><b>Left panel:</b> <span class="red">anxiety</span> right now, and <span class="blue">OCD volume</span>, which rises with every compulsion and falls with every urge you sit through.</li>
+          <li>At the end you'll see your anxiety curve for the morning and a short reflection written from your own replies.</li>
+        </ul>
+
+        <h3>▶ THE STORY</h3>
+        <p>It's 7:30 AM. Lax wakes up in her pajamas and has an ordinary morning ahead: brush, wash, skincare, get dressed, socks, tea, keys, door. Nothing hard, except every task comes with a voice that says <em>“one more time.”</em></p>
+        <p>Did you brush both sides evenly? Did you touch the tap after washing? Is the gas really off? Are the keys really in the bag? Did the door actually lock? Each doubt is small. Together they decide whether she leaves on time.</p>
+
+        <h3>▶ THE INSPIRATION</h3>
+        <p>I live with OCD. I wash my hands, then wash them again. I lock my drawer, walk away, and come back to check it. I close a door and test the handle once, twice, five times. I rewatch reels until they feel “just right.”</p>
+        <p>From the outside these look like quirks. From the inside, each one feels urgent, and doing it brings relief for a few seconds before the doubt comes back stronger. I wanted to make a game where you feel that loop yourself.</p>
+        <p>The mechanics come from <b>ERP (Exposure and Response Prevention)</b>, the main evidence-based therapy for OCD. A compulsion teaches your brain the doubt was dangerous, so the next one is louder. Letting the anxiety peak and fall without acting on it teaches your brain the doubt is survivable. That's habituation, and it's why “let it be” works in the game and in real life.</p>
+        <p class="fine-print">A game, not medical advice. If OCD takes hours of your day, talk to a professional. India: <b>Tele-MANAS 14416</b> (free, 24×7) · <b>iCall 9152987821</b>.</p>
+      </div>
+    </div>
+  </div>
 
   <script type="module" src="/game.js"></script>
 </body>

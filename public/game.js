@@ -1,5 +1,5 @@
 // One More Check: a retro morning with OCD.
-import { girl, headOnly, voiceSprite, drawWorld, drawSprite, drawArrow, drawKeyHint } from "./sprites.js";
+import { girl, headOnly, voiceSprite, drawWorld, drawSprite, drawArrow, drawKeyHint, drawEdgeArrow, ROOMS } from "./sprites.js";
 import { initAudio, startMusic, setMuted, setMood, sfx } from "./audio.js";
 import { drawCloseup, EMIT } from "./closeups.js";
 
@@ -266,7 +266,8 @@ function startExposure() {
   $("#compulse-cost").textContent = `+${o.comp.cost} min · −½ ♥`;
   $("#verdict").classList.add("hidden");
   $("#chips").innerHTML = "";
-  for (const c of o.chips) {
+  const chips = [...o.chips].sort(() => Math.random() - 0.5); // shuffle so the "wrong" reply isn't always in the same spot
+  for (const c of chips) {
     const b = document.createElement("button");
     b.type = "button"; b.textContent = c;
     b.onclick = () => { $("#reply").value = c; submitReply(); };
@@ -572,8 +573,8 @@ let lastHearts = -1;
 function renderHUD() {
   const a = G.anx / 100;
   document.documentElement.style.setProperty("--anx", a.toFixed(3));
-  $("#anx-fill").style.width = `${G.anx}%`;
-  $("#urge-fill").style.width = `${((G.urge - 0.5) / 2) * 100}%`;
+  $("#anx-fill").style.height = `${G.anx}%`;
+  $("#urge-fill").style.height = `${((G.urge - 0.5) / 2) * 100}%`;
   const [hm, ap] = fmt(G.clock).split(" ");
   $("#clock").textContent = hm; $("#ampm").textContent = ap;
   $(".clockbox").classList.toggle("late", G.clock > LEAVE_BY);
@@ -612,6 +613,7 @@ function tick(now) {
 }
 
 function update(dt) {
+  if (helpOpen) return; // paused while reading the help
   G.t += dt;
   const timed = ["explore", "task", "exposure", "relief", "passed"].includes(G.mode);
   if (timed) G.clock += MIN_PER_SEC * dt;
@@ -680,6 +682,8 @@ function update(dt) {
   renderHUD();
 }
 
+function roomOf(x) { return ROOMS.find((r) => x <= r.x1 + 2)?.name; }
+
 function nearActive() {
   const o = OBJ[G.obj];
   return o && G.mode === "explore" && Math.abs(G.x + 8 - o.at) < 16 && (!G.asleep || o.id === "wake");
@@ -723,6 +727,10 @@ function renderWorld(cam) {
 
   const o = OBJ[G.obj];
   if (o && G.mode === "explore" && !nearActive()) drawArrow(ctx, o.at - cam, o.ay, G.t);
+  if (o && G.mode === "explore" && !G.asleep && !G.outside) { // faded pointer when she's in the wrong room
+    const here = roomOf(G.x + 8), there = roomOf(o.at);
+    if (here && there && here !== there) { ctx.globalAlpha = 0.35; drawEdgeArrow(ctx, o.at < G.x + 8 ? -1 : 1, G.t); ctx.globalAlpha = 1; }
+  }
 
   // Lax
   if (G.asleep) {
@@ -747,7 +755,7 @@ const blip = () => sfx.blip();
 
 // ---------- Input ----------
 function onKey(k) {
-  if (!G) return;
+  if (!G || helpOpen) return;
   if (G.mode === "dialog" && k === "E") return advanceDialog();
   if (G.mode === "explore" && k === "E") {
     if (nearActive()) { click(); startTask(); }
@@ -756,6 +764,8 @@ function onKey(k) {
   if (G.mode === "task") taskKey(k);
 }
 addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && helpOpen) return toggleHelp(false);
+  if (helpOpen) return;
   if (document.activeElement === $("#reply")) return;
   const k = e.key.toLowerCase();
   const map = { arrowleft: "left", a: "left", arrowright: "right", d: "right", e: "E", " ": "E", enter: "E", 1: "1", 2: "2", 3: "3" };
@@ -781,6 +791,17 @@ document.querySelectorAll("[data-hold]").forEach((b) => {
 document.querySelectorAll("[data-tap]").forEach((b) => (b.onclick = () => onKey("E")));
 $(".dialog").onclick = () => onKey("E");
 $("#btn-compulse").onclick = () => compulse(false);
+let helpOpen = false;
+function toggleHelp(open) {
+  helpOpen = open;
+  $("#help").classList.toggle("hidden", !open);
+  keys.left = keys.right = false;
+  if (G) G.holdE = false;
+  if (open) $(".help-body").scrollTop = 0;
+}
+$("#btn-help").onclick = () => toggleHelp(true);
+$("#help-close").onclick = () => toggleHelp(false);
+$("#help").onclick = (e) => { if (e.target.id === "help") toggleHelp(false); };
 $("#reply-form").onsubmit = submitReply;
 $("#btn-mute").onclick = () => { muted = !muted; setMuted(muted); $("#btn-mute").textContent = muted ? "×" : "♪"; };
 

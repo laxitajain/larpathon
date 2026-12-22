@@ -240,7 +240,7 @@ export function drawWorld(ctx, cam, st) {
   for (let x = 0; x < 1040; x += 24) R(x, 108, 1, 36, "#87593f");
   for (let y = 116; y < 144; y += 9) R(0, y, 1040, 1, "#87593f");
   R(292, 108, 208, 36, "#e8ecef");
-  for (let x = 292; x < 500; x += 12) for (let y = 108; y < 144; y += 12) if (((x - 292) / 12 + (y - 108) / 12) % 2 < 1) R(x, y, 12, 12, "#cfd6db");
+  for (let x = 292; x < 500; x += 12) for (let y = 108; y < 144; y += 12) if (((x - 292) / 12 + (y - 108) / 12) % 2 < 1) R(x, y, Math.min(12, 500 - x), 12, "#cfd6db");
   R(0, 104, 1040, 4, "#6b4535");
   // spill
   if (st.spill) {
@@ -293,6 +293,19 @@ export function drawArrow(ctx, x, y, t) {
   ctx.fillRect(x - 4, y + b - 1, 9, 6); ctx.fillRect(x - 2, y + b + 5, 5, 2); ctx.fillRect(x - 1, y + b + 7, 3, 2);
   ctx.fillStyle = "#f2c56b";
   ctx.fillRect(x - 3, y + b, 7, 4); ctx.fillRect(x - 1, y + b + 4, 3, 2); ctx.fillRect(x, y + b + 6, 1, 1);
+}
+
+// arrow pinned to the screen edge when the next task is off-screen
+export function drawEdgeArrow(ctx, dir, t) {
+  const W = 256, y = 62, b = Math.round(Math.sin(t * 7) * 3);
+  const tip = dir < 0 ? 4 + b : W - 5 - b;
+  const s = -dir; // shaft goes away from the tip
+  ctx.fillStyle = "#2b1b17";
+  for (let i = 0; i < 9; i++) ctx.fillRect(tip + s * i, y - i - 1, 1, 2 * i + 3);
+  ctx.fillRect(Math.min(tip + s * 8, tip + s * 22), y - 4, 15, 9);
+  ctx.fillStyle = "#f2c56b";
+  for (let i = 1; i < 8; i++) ctx.fillRect(tip + s * i, y - i + 1, 1, 2 * i - 1);
+  ctx.fillRect(Math.min(tip + s * 8, tip + s * 21), y - 3, 14, 7);
 }
 
 export function drawKeyHint(ctx, x, y, label = "E") {
