@@ -2,11 +2,11 @@
 
 **A morning with my OCD, as a playable retro game.** Built for LARPATHON (Dec 22, 2026).
 
-I live with OCD. Getting out of the house in the morning means brushing until both sides feel even, re-washing my hands, redoing my skincare, pulling my socks off and on, checking the gas, re-mopping, checking my bag for keys, and rattling the front door. This game puts you through that morning as **Mira**, a retro pixel-art office worker, with Claude playing the voice in her head.
+I live with OCD. Getting out of the house in the morning means brushing until both sides feel even, re-washing my hands, redoing my skincare, pulling my socks off and on, checking the gas, re-mopping, checking my bag for keys, and rattling the front door. This game puts you through that morning as **Lax**, a retro pixel-art office worker, with Claude playing the voice in her head.
 
 ## The story
 
-7:30 AM. Mira wakes up in her pajamas and has to be out the door by **8:45**. Walk her through a side-scrolling house (bedroom, bathroom, kitchen, hallway, street) and do the routine: brush, wash hands, skincare, change into office clothes, socks, tea (gas off!), mop the spill, bag and keys, lock the door. Eight of those tasks trigger the voice.
+7:30 AM. Lax wakes up in her pajamas and has to be out the door by **8:45**. Walk her through a side-scrolling house (bedroom, bathroom, kitchen, hallway, street) and do the routine: brush, wash hands, skincare, change into office clothes, socks, tea (gas off!), mop the spill, bag and keys, lock the door. Eight of those tasks trigger the voice.
 
 | Game element | The real problem | How you face it |
 |---|---|---|

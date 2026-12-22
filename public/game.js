@@ -1,5 +1,6 @@
 // One More Check: a retro morning with OCD.
 import { girl, headOnly, voiceSprite, drawWorld, drawSprite, drawArrow, drawKeyHint } from "./sprites.js";
+import { initAudio, startMusic, setMuted, setMood, sfx } from "./audio.js";
 
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -42,7 +43,7 @@ const OBJ = [
     id: "outfit", at: 188, ay: 20, label: "Get dressed for work",
     task: { type: "press", title: "WARDROBE", instr: "Pajamas off. Office clothes on.", verb: "CHANGE" },
     done() { G.outfit = "office"; burst(G.x + 8, TOP_Y + 10, "#f2c56b", 24); },
-    after: [{ who: "MIRA", text: "Blazer on. Hair done. Nobody at work can see the voice." }],
+    after: [{ who: "LAX", text: "Blazer on. Hair done. Nobody at work can see the voice." }],
   },
   {
     id: "socks", at: 246, ay: 64, label: "Put on your socks", ocd: true,
@@ -56,7 +57,7 @@ const OBJ = [
     id: "stove", at: 612, ay: 52, label: "Make tea, gas off", ocd: true,
     task: { type: "steps", title: "TEA", instr: "Press E for each step.", steps: ["Fill the kettle", "Turn the gas ON", "Pour the tea", "Turn the gas OFF"] },
     stepFx(i) { if (i === 1) G.gasOn = true; if (i === 3) G.gasOn = false; },
-    done() { G.spill = true; G.spillLeft = 1; toast("OOPS. TEA ON THE FLOOR.", true); },
+    done() { G.spill = true; G.spillLeft = 1; toast("OOPS. TEA ON THE FLOOR.", true); setTimeout(() => sfx.spill(), 250); },
     comp: { label: "CHECK THE KNOB", cost: 3, msg: "Knob: off. Sniff. Knob: off. Touch it. Off. Off. Off." },
     ok: "She didn't check the knob again. The kitchen stayed exactly as safe as before.",
     chips: ["Maybe it's on. Probably not. I'm going.", "I turned it off, I saw the flame go out.", "Let me take a photo of the knob to be sure.", "This is a 'what if', not a fact."],
@@ -93,7 +94,7 @@ const OBJ = [
 const OCD_COUNT = OBJ.filter((o) => o.ocd).length;
 
 // ---------- State ----------
-let G, aiOnline = true, muted = false, audio;
+let G, aiOnline = true, muted = false;
 const keys = { left: false, right: false };
 
 function newGame() {
@@ -239,6 +240,7 @@ function completeTask() {
   const o = OBJ[G.obj];
   o.done?.();
   G.task = null;
+  sfx.task();
   if (o.ocd) startExposure();
   else {
     G.obj++;
@@ -282,7 +284,7 @@ function compulse(forced = false) {
   G.anx = 18;
   setMode("relief");
   replayCompulsion(o.id);
-  click();
+  sfx.compulsion();
   verdict((forced ? "It got too loud. You gave in. " : "") + o.comp.msg, false, "↻ COMPULSION");
   $("#bubble").classList.add("hidden");
   setTimeout(() => {
@@ -319,6 +321,7 @@ function endScene(passed) {
     G.urge = clamp(G.urge - 0.3, 0.5, 2.5);
     G.events.push({ t: G.et, type: "pass", anx: G.anx });
     verdict(o.ok, true, "✓ URGE PASSED");
+    sfx.pass();
     toast("✓ URGE PASSED · VOICE QUIETER");
   }
   G.samples.push({ t: G.et, anx: G.anx, scene: G.obj }, { t: G.et, anx: null });
@@ -380,6 +383,7 @@ async function askVoice(reply, opening) {
   G.scene.thoughts.push(out.thought);
   G.scene.lastThoughtAt = G.et;
   $("#bubble-text").textContent = out.thought;
+  if (!good) sfx.thought();
   $("#bubble").classList.toggle("weak", good);
   const b = $("#bubble"); b.style.animation = "none"; b.offsetHeight; b.style.animation = "";
 }
@@ -444,10 +448,11 @@ async function outro() {
   for (const p of ["explore", "dialog", "task", "exposure"]) $(`#deck-${p}`).classList.add("hidden");
   G.dir = 1;
   G.autoWalk = 1320;
+  sfx.win();
   await sleep(2600);
   const late = Math.round(G.leftAt - LEAVE_BY);
   G.autoWalk = null;
-  say([{ who: "MIRA", text: late > 0 ? `${fmt(G.leftAt)}. ${late} minutes late. But I'm out the door.` : `${fmt(G.leftAt)}. Out the door. On time.` }], endGame);
+  say([{ who: "LAX", text: late > 0 ? `${fmt(G.leftAt)}. ${late} minutes late. But I'm out the door.` : `${fmt(G.leftAt)}. Out the door. On time.` }], endGame);
 }
 
 async function endGame() {
@@ -604,7 +609,12 @@ function update(dt) {
   // dialog typewriter
   if (G.mode === "dialog" && G.dialog) {
     const line = G.dialog.lines[G.dialog.i];
-    if (G.dialog.shown < line.text.length) { G.dialog.shown = Math.min(line.text.length, G.dialog.shown + 50 * dt); renderDialog(); }
+    if (G.dialog.shown < line.text.length) {
+      const before = Math.floor(G.dialog.shown);
+      G.dialog.shown = Math.min(line.text.length, G.dialog.shown + 50 * dt);
+      if (Math.floor(G.dialog.shown) !== before && before % 3 === 0) blip();
+      renderDialog();
+    }
   }
 
   // walking
@@ -655,6 +665,7 @@ function update(dt) {
   G.cam += (target - G.cam) * Math.min(1, dt * 8);
   if (Math.abs(target - G.cam) > 300) G.cam = target;
 
+  setMood(G.anx, G.mode === "exposure" || G.mode === "relief");
   renderHUD();
 }
 
@@ -671,7 +682,7 @@ function render() {
   const o = OBJ[G.obj];
   if (o && G.mode === "explore" && !nearActive()) drawArrow(ctx, o.at - cam, o.ay, G.t);
 
-  // Mira
+  // Lax
   if (G.asleep) {
     drawSprite(ctx, headOnly("sleep"), 18 - cam, 66);
     ctx.fillStyle = "#d97a93"; ctx.fillRect(30 - cam, 78, 8, 14);
@@ -702,30 +713,8 @@ function render() {
 }
 
 // ---------- Audio ----------
-function initAudio() {
-  if (audio) return;
-  try { audio = new AudioContext(); } catch { return; }
-  const beat = () => {
-    if (G && (G.mode === "exposure" || G.mode === "relief") && !muted && audio.state === "running") { thump(0); thump(0.16); }
-    setTimeout(beat, 60000 / (55 + (G ? G.anx : 0) * 0.85));
-  };
-  beat();
-}
-function tone(freq, dur, type = "square", vol = 0.06) {
-  if (!audio || muted) return;
-  const t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
-  o.type = type; o.frequency.setValueAtTime(freq, t);
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + dur + 0.02);
-}
-function thump(delay) {
-  const t = audio.currentTime + delay, o = audio.createOscillator(), g = audio.createGain();
-  o.frequency.setValueAtTime(70, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.12);
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25 + 0.35 * (G.anx / 100), t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
-  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 0.2);
-}
-const click = () => tone(880, 0.05);
-const blip = () => tone(520, 0.04, "square", 0.04);
+const click = () => sfx.click();
+const blip = () => sfx.blip();
 
 // ---------- Input ----------
 function onKey(k) {
@@ -764,17 +753,17 @@ document.querySelectorAll("[data-tap]").forEach((b) => (b.onclick = () => onKey(
 $(".dialog").onclick = () => onKey("E");
 $("#btn-compulse").onclick = () => compulse(false);
 $("#reply-form").onsubmit = submitReply;
-$("#btn-mute").onclick = () => { muted = !muted; $("#btn-mute").textContent = muted ? "×" : "♪"; };
+$("#btn-mute").onclick = () => { muted = !muted; setMuted(muted); $("#btn-mute").textContent = muted ? "×" : "♪"; };
 
 function start() {
-  initAudio(); audio?.resume();
+  initAudio(); startMusic();
   newGame();
   show("#screen-game");
   renderObjective();
   lastHearts = -1;
   say([
     { who: "ALARM", text: "BEEP. BEEP. BEEP. 7:30 AM." },
-    { who: "MIRA", text: "Okay. Normal morning. Brush, wash, skincare, dress, tea, keys, door. Out by 8:45." },
+    { who: "LAX", text: "Okay. Normal morning. Brush, wash, skincare, dress, tea, keys, door. Out by 8:45." },
     { who: "THE VOICE", text: "Normal? Sure. We'll see." },
   ]);
 }
