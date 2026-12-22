@@ -1,328 +1,355 @@
-// One More Check: a day inside my OCD.
+// One More Check: a retro morning with OCD.
+import { girl, headOnly, voiceSprite, drawWorld, drawSprite, drawArrow, drawKeyHint } from "./sprites.js";
+
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const GAME_MIN_PER_SEC = 0.4; // in-game minutes per real second
-const COMMUTE_MIN = 25;
+const W = 256, H = 144, TOP_Y = 106; // sprite top when standing (28px tall, feet on y=134)
+const MIN_PER_SEC = 0.5;             // in-game minutes per real second
+const START = 7 * 60 + 30, LEAVE_BY = 8 * 60 + 45;
+const SPEED = 72;
 
-const SCENES = [
+// ---------- The morning ----------
+const OBJ = [
   {
-    id: "hands", start: 7 * 60 + 50, deadline: 9 * 60 + 30, deadlineLabel: "Class at 9:30 AM",
-    title: "Wash hands", time: "7:50 AM",
-    inter: "Leaving for class soon. I've already washed my hands once. But did I do it properly?",
-    art: "🚰", instr: "Hold the button (or Space) to scrub your hands", task: "hold",
-    compLabel: "Wash again", compCost: 5,
-    compMsg: "You wash them again. Soap, scrub, count to twenty. Relief… for now.",
-    okMsg: "Your hands didn't feel 'clean enough'. You left anyway, and the feeling faded.",
-    chips: [
-      "Maybe they're not perfectly clean. I'm going anyway.",
-      "I scrubbed for 20 seconds, I know they're clean.",
-      "Let me picture washing them, step by step.",
-      "That's just OCD talking. I can feel gross and still leave.",
-    ],
+    id: "wake", at: 40, ay: 54, label: "Get out of bed",
+    task: { type: "press", title: "WAKE UP", instr: "The alarm is ringing.", verb: "GET UP" },
+    done() { G.asleep = false; G.x = 50; G.dir = 1; },
   },
   {
-    id: "drawer", deadline: 9 * 60 + 30, deadlineLabel: "Class at 9:30 AM",
-    title: "Lock the drawer", time: "8:05 AM",
-    inter: "Laptop and documents go in the drawer. I lock it. I always lock it. So why does it never feel locked?",
-    art: "🗄️🔓", instr: "Tap to lock the drawer", task: "tap",
-    compLabel: "Tug the lock again", compCost: 3,
-    compMsg: "You go back and tug it. Locked. You tug it once more, just to be sure.",
-    okMsg: "You walked away from the drawer without the click feeling 'right'. You survived it.",
-    chips: [
-      "Maybe it's unlocked. I can live with not knowing.",
-      "I definitely heard the click, so it's locked.",
-      "I'll ask my roommate to check it for me.",
-      "This doubt is uncomfortable, and it's allowed to be here.",
-    ],
+    id: "brush", at: 356, ay: 50, label: "Brush your teeth", ocd: true,
+    task: { type: "alternate", n: 6, title: "BRUSH", instr: "Alternate ◀ ▶ to brush both sides." },
+    comp: { label: "BRUSH AGAIN", cost: 4, msg: "Again, from the start. Six left, six right. Exactly." },
+    ok: "Maybe it was uneven. She rinsed and walked away.",
+    chips: ["Maybe it was uneven. My teeth are fine.", "I counted, it was exactly six each side.", "Let me replay the strokes in my head.", "Just the voice. I'm allowed to feel off."],
   },
   {
-    id: "door", deadline: 9 * 60 + 30, deadlineLabel: "Class at 9:30 AM",
-    title: "Close the door", time: "8:15 AM",
-    inter: "Last thing before I leave: close the door, lock it, go. Simple. It's never simple.",
-    art: "🚪", instr: "Close the door, then lock it", task: "tap2",
-    compLabel: "Walk back & check handle", compCost: 6,
-    compMsg: "You walk back up the stairs and rattle the handle. It's locked. It was always locked.",
-    okMsg: "You kept walking. The 'what if' got quieter with every step.",
-    chips: [
-      "Maybe, maybe not. I'm going to class.",
-      "I remember turning the key twice, it's fine.",
-      "Let me replay locking it in my head once more.",
-      "I'm anxious, and I'm choosing to keep walking.",
-    ],
+    id: "hands", at: 356, ay: 50, label: "Wash your hands", ocd: true,
+    task: { type: "hold", dur: 2.2, title: "WASH HANDS", instr: "Hold E (or the button) to scrub." },
+    comp: { label: "WASH AGAIN", cost: 3, msg: "Soap. Scrub. Twenty seconds. Then the tap. Ugh, the tap. Again." },
+    ok: "Not 'clean enough'. She dried her hands anyway, and the feeling faded.",
+    chips: ["Maybe there's a germ. I can live with that.", "I scrubbed for twenty seconds, they're clean.", "I'll ask Mom if they look clean.", "That's OCD. I can feel gross and keep going."],
   },
   {
-    id: "reels", start: 23 * 60 + 20, deadline: 24 * 60, deadlineLabel: "Sleep by 12:00 AM",
-    title: "One more reel", time: "11:20 PM",
-    inter: "In bed. Phone in hand. One reel scrolls past too fast and now it feels unfinished, like an itch.",
-    art: "phone", instr: "Scroll to the next reel", task: "scroll",
-    compLabel: "Rewatch that reel", compCost: 2,
-    compMsg: "You scroll back and watch it again. And again, until it feels 'just right'. It doesn't.",
-    okMsg: "You let the reel stay 'unfinished'. The itch faded, and you put the phone down.",
-    chips: [
-      "It's okay if I never see it properly.",
-      "I'll just rewatch it once so I can sleep.",
-      "I know exactly what was in it, I saw enough.",
-      "The 'not right' feeling is OCD. I'll let it sit.",
-    ],
+    id: "skincare", at: 445, ay: 30, label: "Do your skincare", ocd: true,
+    task: { type: "sequence", title: "SKINCARE", instr: "Press 1 · 2 · 3 in order.", items: [["Cleanser", "#f29a9a"], ["Toner", "#7fc4d8"], ["Moisturiser", "#f6e7d0"]] },
+    comp: { label: "REDO EVERY STEP", cost: 5, msg: "Wash it all off. Cleanser, toner, moisturiser. Pat. Pat evenly." },
+    ok: "One cheek felt different. She left it different.",
+    chips: ["It doesn't have to feel perfect.", "I did all three steps in order, I know it.", "I'll check my face in the mirror again.", "This 'not right' feeling can stay. I'm moving on."],
+  },
+  {
+    id: "outfit", at: 188, ay: 20, label: "Get dressed for work",
+    task: { type: "press", title: "WARDROBE", instr: "Pajamas off. Office clothes on.", verb: "CHANGE" },
+    done() { G.outfit = "office"; burst(G.x + 8, TOP_Y + 10, "#f2c56b", 24); },
+    after: [{ who: "MIRA", text: "Blazer on. Hair done. Nobody at work can see the voice." }],
+  },
+  {
+    id: "socks", at: 246, ay: 64, label: "Put on your socks", ocd: true,
+    task: { type: "pair", title: "SOCKS", instr: "Press ◀ for the left sock, ▶ for the right." },
+    done() { G.feet = "W"; G.socksOn = true; },
+    comp: { label: "OFF & ON AGAIN", cost: 3, msg: "Off. On. Line up the seam. Off. On. Still not even." },
+    ok: "The seam sat a little crooked. She survived it.",
+    chips: ["Uneven socks are allowed.", "The seams are exactly lined up, I checked.", "Let me just feel them one more time.", "Uncomfortable, not dangerous. I'll walk."],
+  },
+  {
+    id: "stove", at: 612, ay: 52, label: "Make tea, gas off", ocd: true,
+    task: { type: "steps", title: "TEA", instr: "Press E for each step.", steps: ["Fill the kettle", "Turn the gas ON", "Pour the tea", "Turn the gas OFF"] },
+    stepFx(i) { if (i === 1) G.gasOn = true; if (i === 3) G.gasOn = false; },
+    done() { G.spill = true; G.spillLeft = 1; toast("OOPS. TEA ON THE FLOOR.", true); },
+    comp: { label: "CHECK THE KNOB", cost: 3, msg: "Knob: off. Sniff. Knob: off. Touch it. Off. Off. Off." },
+    ok: "She didn't check the knob again. The kitchen stayed exactly as safe as before.",
+    chips: ["Maybe it's on. Probably not. I'm going.", "I turned it off, I saw the flame go out.", "Let me take a photo of the knob to be sure.", "This is a 'what if', not a fact."],
+  },
+  {
+    id: "mop", at: 656, ay: 100, label: "Mop up the spill", ocd: true,
+    task: { type: "mash", n: 10, title: "MOP", instr: "Mash E to mop up the tea." },
+    progressFx(p) { G.spillLeft = 1 - p; },
+    done() { G.spill = false; },
+    comp: { label: "MOP AGAIN", cost: 4, msg: "The whole floor this time. Corner to corner. Is that a streak?" },
+    ok: "There might be a sticky spot. She let it be.",
+    chips: ["It might be a bit sticky. That's okay.", "It's spotless, I mopped it properly.", "I'll check it with my bare foot.", "Good enough is good enough."],
+  },
+  {
+    id: "keys", at: 900, ay: 26, label: "Bag, keys, shoes", ocd: true,
+    task: { type: "steps", title: "KEYS", instr: "Press E for each step.", steps: ["Take your bag", "Put the keys in", "Shoes on"] },
+    stepFx(i) { if (i === 0) G.bagTaken = true; if (i === 1) G.keysTaken = true; if (i === 2) { G.shoesOn = true; G.feet = "o"; } },
+    comp: { label: "CHECK THE BAG", cost: 2, msg: "Unzip. Keys. Zip. Unzip. Still keys. Zip." },
+    ok: "She didn't open the bag again. The keys were there all along.",
+    chips: ["Maybe I'll be locked out. I'll handle it.", "I watched them go in, they're definitely there.", "Let me shake the bag and listen for them.", "Doubt isn't evidence. I'm leaving."],
+  },
+  {
+    id: "door", at: 978, ay: 18, label: "Lock the door, go", ocd: true,
+    task: { type: "steps", title: "FRONT DOOR", instr: "Press E for each step.", steps: ["Step outside", "Close the door", "Turn the key"] },
+    stepFx(i) {
+      if (i === 0) { G.outside = true; G.x = 1064; G.dir = -1; G.cam = 1040; G.doorOpen = true; }
+      if (i === 1) G.doorOpen = false;
+    },
+    comp: { label: "RATTLE THE HANDLE", cost: 4, msg: "Back up the steps. Rattle. Locked. Rattle once more. Locked." },
+    ok: "She walked to the bus stop without turning around.",
+    chips: ["Maybe, maybe not. I'm going to work.", "I heard the click, it's 100% locked.", "I'll ask the neighbour to check.", "I'm anxious and I'm walking anyway."],
   },
 ];
+const OCD_COUNT = OBJ.filter((o) => o.ocd).length;
 
 // ---------- State ----------
-let G;
-let aiOnline = true;
-let muted = false;
-let audio;
+let G, aiOnline = true, muted = false, audio;
+const keys = { left: false, right: false };
 
 function newGame() {
   G = {
-    idx: 0, clock: SCENES[0].start, urge: 1.0, anx: 0, phase: "idle",
-    comp: 0, res: 0, t: 0, token: 0, busy: false,
-    samples: [], events: [], replies: [], perScene: [],
-    arrival: null, sleepAt: null,
-    scene: null,
+    mode: "dialog", x: 22, dir: 1, walkT: 0, moving: false, cam: 0,
+    asleep: true, outfit: "pj", feet: "f", socksOn: false, gasOn: false, spill: false, spillLeft: 1,
+    bagTaken: false, keysTaken: false, shoesOn: false, doorOpen: false, outside: false,
+    obj: 0, clock: START, anx: 0, urge: 1, hearts: 5, comp: 0, res: 0, t: 0, et: 0,
+    token: 0, busy: false, holdE: false, task: null, scene: null, dialog: null,
+    samples: [], events: [], replies: [], perScene: [], parts: [], leftAt: null,
   };
 }
 
-// ---------- Screens ----------
+// ---------- Mode / deck ----------
+function setMode(m) {
+  G.mode = m;
+  const pane = { explore: "explore", dialog: "dialog", task: "task", exposure: "exposure", relief: "exposure", passed: "exposure" }[m];
+  for (const p of ["explore", "dialog", "task", "exposure"]) $(`#deck-${p}`).classList.toggle("hidden", p !== pane);
+  $("#btn-compulse").disabled = m !== "exposure";
+  if (m !== "exposure" && m !== "relief") $("#bubble").classList.add("hidden");
+  if (m !== "exposure" && m !== "relief" && m !== "passed") $("#verdict").classList.add("hidden");
+}
+
 function show(id) {
   document.querySelectorAll(".screen").forEach((s) => s.classList.remove("active"));
   $(id).classList.add("active");
 }
 
-function fmt(min) {
-  min = Math.round(min);
-  const h24 = Math.floor(min / 60) % 24, m = min % 60;
-  const h = h24 % 12 === 0 ? 12 : h24 % 12;
-  return `${h}:${String(m).padStart(2, "0")} ${h24 < 12 ? "AM" : "PM"}`;
+// ---------- Dialog ----------
+function say(lines, then) {
+  G.dialog = { lines, i: 0, shown: 0, then };
+  setMode("dialog");
+  renderDialog();
+}
+function renderDialog() {
+  const d = G.dialog, line = d.lines[d.i];
+  $("#dialog-who").textContent = line.who;
+  $("#dialog-who").style.background = line.who === "THE VOICE" ? "#1b2740" : line.who === "ALARM" ? "#c8483a" : "";
+  $("#dialog-text").textContent = line.text.slice(0, Math.floor(d.shown));
+}
+function advanceDialog() {
+  const d = G.dialog, line = d.lines[d.i];
+  if (d.shown < line.text.length) { d.shown = line.text.length; renderDialog(); return; }
+  d.i++; d.shown = 0;
+  blip();
+  if (d.i >= d.lines.length) { const then = d.then; G.dialog = null; then ? then() : setMode("explore"); return; }
+  renderDialog();
 }
 
-// ---------- Flow ----------
-async function startScene(i) {
-  G.idx = i;
-  const s = SCENES[i];
-  if (s.start) G.clock = s.start;
-  G.token++;
-  G.busy = false;
-  G.scene = { compulsions: 0, round: 0, thoughts: [], lastThought: "", peak: 0, spikeAt: 0, lastThoughtAt: 0, startT: null };
-  G.phase = "inter";
+// ---------- Tasks ----------
+function startTask() {
+  const o = OBJ[G.obj];
+  G.task = { ...o.task, p: 0, l: 0, r: 0, c: 0, step: 0, last: null, L: false, R: false, msg: "", finished: false };
+  setMode("task");
+  renderTask();
+}
 
-  $("#inter-time").textContent = fmt(G.clock);
-  $("#inter-title").textContent = s.title;
-  let pre = "";
-  if (s.id === "reels" && G.arrival != null) {
-    const late = Math.round(G.arrival - SCENES[0].deadline);
-    pre = late > 0 ? `This morning you reached class at ${fmt(G.arrival)}, ${late} min late. ` : `This morning you reached class at ${fmt(G.arrival)}, on time. `;
-    pre += "The day passes. ";
+function taskKey(k) {
+  const t = G.task, o = OBJ[G.obj];
+  if (!t || t.finished) return;
+  t.msg = "";
+  switch (t.type) {
+    case "press": if (k === "E") setP(1); break;
+    case "alternate":
+      if (k !== "left" && k !== "right") return;
+      if (t.last === k) { t.msg = "Other side!"; break; }
+      t.last = k; G.dir = k === "left" ? -1 : 1;
+      if (k === "left") t.l = Math.min(t.n, t.l + 1); else t.r = Math.min(t.n, t.r + 1);
+      burst(G.x + 8, TOP_Y + 10, "#ffffff", 3);
+      setP((t.l + t.r) / (2 * t.n));
+      break;
+    case "mash":
+      if (k !== "E") return;
+      t.c++; o.progressFx?.(Math.min(1, t.c / t.n));
+      burst(656, 124, "#d9d0c3", 2);
+      setP(t.c / t.n);
+      break;
+    case "sequence": {
+      if (!["1", "2", "3"].includes(k)) return;
+      const i = +k - 1;
+      if (i === t.step) { t.step++; burst(G.x + 8, TOP_Y + 6, t.items[i][1], 6); setP(t.step / t.items.length); }
+      else { t.step = 0; t.msg = "Wrong order. Start over from 1."; setP(0); }
+      break;
+    }
+    case "pair":
+      if (k === "left") t.L = true; else if (k === "right") t.R = true; else return;
+      setP((t.L + t.R) / 2);
+      break;
+    case "steps":
+      if (k !== "E") return;
+      o.stepFx?.(t.step); t.step++;
+      setP(t.step / t.steps.length);
+      break;
   }
-  $("#inter-text").textContent = pre + s.inter;
-  show("#screen-inter");
+  click();
+  renderTask();
 }
 
-function enterScene() {
-  const s = SCENES[G.idx];
-  show("#screen-game");
-  G.phase = "task";
-  G.anx = Math.max(0, G.anx * 0.3);
-  $("#hud-clock-label").textContent = s.deadlineLabel;
-  $("#thought-wrap").classList.add("hidden");
-  $("#exposure-controls").classList.add("hidden");
-  $("#verdict").classList.add("hidden");
-  $("#echoes").innerHTML = "";
-  $("#scene-instruction").textContent = s.instr;
-  $("#compulse-label").textContent = s.compLabel;
-  $("#chips").innerHTML = "";
-  for (const c of s.chips) {
+function setP(p) {
+  const t = G.task;
+  t.p = clamp(p, 0, 1);
+  if (t.p >= 1 && !t.finished) { t.finished = true; setTimeout(completeTask, 450); }
+}
+
+function renderTask() {
+  const t = G.task;
+  $("#task-title").textContent = t.title;
+  $("#task-instr").textContent = t.instr;
+  $("#task-fill").style.width = `${t.p * 100}%`;
+  const box = $("#task-buttons");
+  box.innerHTML = "";
+  const btn = (label, key, extra = "") => {
     const b = document.createElement("button");
-    b.type = "button";
-    b.textContent = c;
+    b.className = `btn ${extra}`; b.innerHTML = label;
+    if (key === "HOLD") {
+      b.addEventListener("pointerdown", (e) => { e.preventDefault(); G.holdE = true; });
+      for (const ev of ["pointerup", "pointerleave", "pointercancel"]) b.addEventListener(ev, () => (G.holdE = false));
+    } else b.onclick = () => taskKey(key);
+    box.appendChild(b);
+    return b;
+  };
+  switch (t.type) {
+    case "press": btn(`<span class="cap">E</span> ${t.verb}`, "E"); break;
+    case "alternate":
+      btn(`◀ LEFT`, "left"); btn(`RIGHT ▶`, "right");
+      box.insertAdjacentHTML("beforeend", `<span class="count">L ${t.l}/${t.n} · R ${t.r}/${t.n}</span>`);
+      break;
+    case "hold": btn(`<span class="cap">E</span> HOLD TO SCRUB`, "HOLD"); break;
+    case "mash": btn(`<span class="cap">E</span> MOP`, "E"); box.insertAdjacentHTML("beforeend", `<span class="count">${Math.min(t.c, t.n)}/${t.n}</span>`); break;
+    case "sequence":
+      t.items.forEach(([name, col], i) => btn(`<span class="item"><span class="cap">${i + 1}</span><i class="swatch" style="background:${col}"></i>${name}</span>`, String(i + 1), i < t.step ? "done" : ""));
+      break;
+    case "pair": btn(`◀ LEFT SOCK`, "left", t.L ? "done" : ""); btn(`RIGHT SOCK ▶`, "right", t.R ? "done" : ""); break;
+    case "steps":
+      t.steps.forEach((s, i) => box.insertAdjacentHTML("beforeend", `<span class="count ${i < t.step ? "done" : ""}">${i < t.step ? "✓" : i + 1 + "."} ${s}</span>`));
+      if (t.step < t.steps.length) btn(`<span class="cap">E</span> ${t.steps[t.step].toUpperCase()}`, "E");
+      break;
+  }
+  if (t.msg) box.insertAdjacentHTML("beforeend", `<span class="task-msg">${t.msg}</span>`);
+}
+
+function completeTask() {
+  const o = OBJ[G.obj];
+  o.done?.();
+  G.task = null;
+  if (o.ocd) startExposure();
+  else {
+    G.obj++;
+    renderObjective();
+    toast(`✓ ${o.label.toUpperCase()}`);
+    o.after ? say(o.after) : setMode("explore");
+  }
+}
+
+// ---------- Exposure: the core ERP loop ----------
+function startExposure() {
+  const o = OBJ[G.obj];
+  G.token++; G.busy = false;
+  G.scene = { compulsions: 0, round: 0, thoughts: [], lastThought: "", peak: 0, spikeAt: G.et, lastThoughtAt: G.et, startEt: G.et };
+  G.anx = clamp(35 + 15 * G.urge, 0, 90);
+  G.scene.peak = G.anx;
+  $("#compulse-label").textContent = o.comp.label;
+  $("#compulse-cost").textContent = `+${o.comp.cost} min · −½ ♥`;
+  $("#verdict").classList.add("hidden");
+  $("#chips").innerHTML = "";
+  for (const c of o.chips) {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = c;
     b.onclick = () => { $("#reply").value = c; submitReply(); };
     $("#chips").appendChild(b);
   }
-  renderTask(s);
-}
-
-function renderTask(s) {
-  const art = $("#scene-art"), ctl = $("#task-controls");
-  ctl.innerHTML = "";
-  art.innerHTML = s.art === "phone" ? phoneHTML() : s.art;
-
-  if (s.task === "hold") {
-    const b = document.createElement("button");
-    b.className = "hold-btn";
-    b.innerHTML = `<div class="fill"></div><span>🧼 Hold to scrub</span>`;
-    ctl.appendChild(b);
-    let p = 0, holding = false, last = 0;
-    const step = (ts) => {
-      if (!holding || G.phase !== "task") return;
-      const dt = last ? (ts - last) / 1000 : 0; last = ts;
-      p = Math.min(1, p + dt / 2.5);
-      b.querySelector(".fill").style.width = `${p * 100}%`;
-      if (Math.random() < 0.25) spawnBubble();
-      if (p >= 1) { holding = false; window.onkeyup = window.onkeydown = null; art.textContent = "🙌"; setTimeout(startExposure, 500); return; }
-      requestAnimationFrame(step);
-    };
-    const down = (e) => { e.preventDefault(); if (!holding) { holding = true; last = 0; requestAnimationFrame(step); } };
-    const up = () => { holding = false; };
-    b.addEventListener("pointerdown", down);
-    b.addEventListener("pointerup", up);
-    b.addEventListener("pointerleave", up);
-    window.onkeydown = (e) => { if (e.code === "Space" && document.activeElement.tagName !== "INPUT") down(e); };
-    window.onkeyup = (e) => { if (e.code === "Space") up(); };
-  } else if (s.task === "tap") {
-    const b = button("🔒 Lock it", () => {
-      b.disabled = true; art.innerHTML = `🗄️<span class="turn">🔒</span>`; click();
-      setTimeout(startExposure, 700);
-    });
-    ctl.appendChild(b);
-  } else if (s.task === "tap2") {
-    const b = button("Close the door", () => {
-      art.textContent = "🚪"; click(); b.remove();
-      $("#scene-instruction").textContent = "Now lock it";
-      const k = button("🔑 Lock it", () => { k.disabled = true; art.innerHTML = `🚪<span class="turn">🔑</span>`; click(); setTimeout(startExposure, 700); });
-      ctl.appendChild(k);
-    });
-    ctl.appendChild(b);
-  } else if (s.task === "scroll") {
-    let n = 0;
-    const b = button("⬇ Next reel", () => {
-      n++; nextReel(n >= 3 ? 80 : 350);
-      if (n >= 3) {
-        b.disabled = true;
-        $("#scene-instruction").textContent = "Wait. That one flew past. You didn't really see it.";
-        setTimeout(startExposure, 900);
-      }
-    });
-    ctl.appendChild(b);
-  }
-}
-
-const REELS = ["🐈", "🍜", "🏏", "🎸", "🌧️", "🐕", "🎬", "🌄"];
-function phoneHTML() {
-  return `<div class="phone"><div class="reel" id="reel">${REELS[0]}</div></div>`;
-}
-let reelI = 0;
-function nextReel(speed, dir = 1) {
-  const r = $("#reel"); if (!r) return;
-  r.style.transition = `transform ${speed}ms ease`;
-  r.style.transform = `translateY(${-dir * 100}%)`;
-  setTimeout(() => {
-    reelI = (reelI + dir + REELS.length) % REELS.length;
-    r.textContent = REELS[reelI];
-    r.style.transition = "none";
-    r.style.transform = `translateY(${dir * 100}%)`;
-    requestAnimationFrame(() => { r.style.transition = `transform ${speed}ms ease`; r.style.transform = "translateY(0)"; });
-  }, speed);
-}
-
-function button(label, fn) {
-  const b = document.createElement("button");
-  b.className = "primary"; b.textContent = label; b.onclick = fn;
-  return b;
-}
-
-function spawnBubble() {
-  const art = $("#scene-art");
-  const el = document.createElement("span");
-  el.className = "bubble"; el.textContent = "🫧";
-  el.style.left = `${20 + Math.random() * 60}%`; el.style.top = "40%";
-  art.appendChild(el);
-  setTimeout(() => el.remove(), 1400);
-}
-
-// ---------- Exposure: the core loop ----------
-function startExposure() {
-  if (G.phase !== "task") return;
-  const s = SCENES[G.idx];
-  $("#task-controls").innerHTML = "";
-  $("#scene-instruction").textContent = "Done. You can leave now. But…";
-  G.phase = "exposure";
-  G.scene.startT = G.t;
-  G.anx = clamp(40 + 18 * G.urge, 0, 92);
-  G.scene.peak = G.anx;
-  G.scene.spikeAt = G.t;
-  $("#thought-wrap").classList.remove("hidden");
-  $("#exposure-controls").classList.remove("hidden");
-  $("#resist-hint").innerHTML = "Not doing anything <em>is</em> resisting. Watch the meter.";
+  setMode("exposure");
+  $("#bubble").classList.remove("hidden");
   askVoice(null, true);
 }
 
 function compulse(forced = false) {
-  if (G.phase !== "exposure") return;
-  const s = SCENES[G.idx];
-  G.comp++;
-  G.scene.compulsions++;
+  if (G.mode !== "exposure") return;
+  const o = OBJ[G.obj];
+  G.comp++; G.scene.compulsions++;
   G.urge = clamp(G.urge + 0.3, 0.5, 2.5);
-  G.clock += s.compCost;
-  G.events.push({ t: G.t, type: "comp" });
-  G.phase = "relief";
-  G.token++; // drop any in-flight thought
-  G.busy = false;
+  G.clock += o.comp.cost;
+  G.hearts = Math.max(0, G.hearts - 0.5);
+  G.events.push({ t: G.et, type: "comp", anx: G.anx });
+  G.token++; G.busy = false; $("#reply").disabled = false;
   G.anx = 18;
-  $("#verdict").classList.add("hidden");
-  $("#scene-art").classList.add("shake");
-  if (s.id === "hands") for (let i = 0; i < 8; i++) setTimeout(spawnBubble, i * 90);
-  if (s.id === "reels") nextReel(250, -1);
+  setMode("relief");
+  replayCompulsion(o.id);
   click();
-  banner(forced ? `It got too loud. You gave in. ${s.compMsg}` : s.compMsg, true);
+  verdict((forced ? "It got too loud. You gave in. " : "") + o.comp.msg, false, "↻ COMPULSION");
+  $("#bubble").classList.add("hidden");
   setTimeout(() => {
-    $("#scene-art").classList.remove("shake");
-    if (G.scene.compulsions >= 6) {
-      banner("You finally drag yourself away. It took everything, and you're late.", true);
-      return endScene(false);
-    }
-    // the doubt comes back, stronger
-    G.phase = "exposure";
+    if (G.mode !== "relief") return;
+    if (G.scene.compulsions >= 5) { verdict("She finally drags herself away. It took everything she had.", false, "EXHAUSTED"); return endScene(false); }
+    setMode("exposure");
     G.anx = clamp(G.scene.peak + 6 + 4 * G.urge, 0, 90);
-    G.scene.peak = G.anx;
-    G.scene.spikeAt = G.t;
-    $("#resist-hint").textContent = "Relief lasted about two seconds. Notice how the doubt came back higher?";
+    G.scene.peak = G.anx; G.scene.spikeAt = G.et;
+    $("#bubble").classList.remove("hidden");
     askVoice(null, false);
   }, 2300);
 }
 
+function replayCompulsion(id) {
+  const cx = G.x + 8;
+  if (id === "hands" || id === "brush") burst(cx, TOP_Y + 12, "#ffffff", 14);
+  if (id === "skincare") burst(cx, TOP_Y + 6, "#f29a9a", 10);
+  if (id === "stove") { G.gasOn = true; setTimeout(() => (G.gasOn = false), 600); }
+  if (id === "mop") { G.spill = true; G.spillLeft = 0.25; burst(656, 124, "#d9d0c3", 10); setTimeout(() => (G.spill = false), 1600); }
+  if (id === "socks") burst(cx, 130, "#f4f0ea", 8);
+  if (id === "door") { G.doorOpen = true; setTimeout(() => (G.doorOpen = false), 500); }
+  if (id === "keys") burst(cx, TOP_Y + 14, "#f2c56b", 8);
+  G.bob = 1.6;
+}
+
 function endScene(passed) {
-  const s = SCENES[G.idx];
-  G.phase = "done";
+  const o = OBJ[G.obj];
   G.token++;
-  G.perScene.push({ scene: s.id, compulsions: G.scene.compulsions, secondsInExposure: Math.round(G.t - (G.scene.startT ?? G.t)), urgePassedOnItsOwn: passed });
+  setMode("passed");
+  $("#bubble").classList.add("hidden");
+  G.perScene.push({ task: o.id, compulsions: G.scene.compulsions, secondsSittingWithIt: Math.round(G.et - G.scene.startEt), urgePassedOnItsOwn: passed });
   if (passed) {
     G.res++;
     G.urge = clamp(G.urge - 0.3, 0.5, 2.5);
-    G.events.push({ t: G.t, type: "pass" });
-    banner(s.okMsg + " OCD got a little quieter.", false);
+    G.events.push({ t: G.et, type: "pass", anx: G.anx });
+    verdict(o.ok, true, "✓ URGE PASSED");
+    toast("✓ URGE PASSED · VOICE QUIETER");
   }
-  $("#exposure-controls").classList.add("hidden");
+  G.samples.push({ t: G.et, anx: G.anx, scene: G.obj }, { t: G.et, anx: null });
+  G.et += 2; // visual gap between tasks on the chart
   setTimeout(() => {
-    if (s.id === "door") G.arrival = G.clock + COMMUTE_MIN;
-    if (s.id === "reels") G.sleepAt = G.clock;
-    if (G.idx + 1 < SCENES.length) startScene(G.idx + 1);
-    else endGame();
-  }, 3000);
+    G.obj++;
+    renderObjective();
+    if (o.id === "door") return outro();
+    setMode("explore");
+  }, 2600);
 }
 
-function banner(text, bad) {
+function verdict(text, good, tag) {
   const v = $("#verdict");
-  v.className = `verdict ${bad ? "bad" : "good"}`;
-  v.innerHTML = "";
-  v.textContent = text;
+  v.className = `verdict ${good ? "good" : "bad"}`;
+  v.innerHTML = tag ? `<b>${tag}</b>` : "";
+  v.appendChild(document.createTextNode(text));
 }
 
 // ---------- The AI voice ----------
 async function askVoice(reply, opening) {
   if (G.busy) return;
-  const s = SCENES[G.idx];
-  const token = G.token;
+  const o = OBJ[G.obj], token = G.token;
   G.busy = true;
   G.scene.round++;
-  const th = $("#thought");
-  if (!reply) { th.classList.add("loading"); }
+  $("#bubble").classList.add("loading");
+  if (!reply) $("#bubble-text").textContent = "…";
   $("#reply").disabled = true;
-
   const payload = {
-    scene: s.id, round: G.scene.round, compulsions: G.scene.compulsions,
-    anxiety: G.anx, recentThoughts: G.scene.thoughts, lastThought: G.scene.lastThought, reply,
+    scene: o.id, round: G.scene.round, compulsions: G.scene.compulsions, anxiety: G.anx,
+    recentThoughts: G.scene.thoughts, lastThought: G.scene.lastThought, reply, clock: fmt(G.clock),
   };
   let out = null;
   if (aiOnline) {
@@ -330,174 +357,117 @@ async function askVoice(reply, opening) {
       const r = await fetch("/api/voice", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
       if (r.ok) out = await r.json();
       else if (r.status === 503) setAi(false);
-    } catch { /* network: fall back */ }
+    } catch { /* fall back */ }
   }
-  if (!out) { await sleep(500); out = localVoice(payload); }
-  if (token !== G.token) return; // scene moved on
+  if (!out) { await sleep(450); out = localVoice(payload); }
+  if (token !== G.token) return;
   G.busy = false;
   $("#reply").disabled = false;
-  th.classList.remove("loading");
+  $("#bubble").classList.remove("loading");
 
   const v = out.verdict;
   const good = v && ["acceptance", "self_compassion"].includes(v.kind);
   if (reply && v && v.kind !== "none") {
     G.anx = clamp(G.anx + v.anxietyDelta, 0, 100);
-    if (v.anxietyDelta > 0) G.scene.spikeAt = G.t - 1.5; // brief re-rise
-    G.replies.push({ scene: s.id, text: reply, kind: v.kind });
-    const el = $("#verdict");
-    el.className = `verdict ${good ? "good" : "bad"}`;
-    el.innerHTML = `<b>${v.kind.replace(/_/g, " ")} ${v.anxietyDelta > 0 ? "+" : ""}${v.anxietyDelta}</b>`;
-    el.appendChild(document.createTextNode(v.coachNote));
+    if (v.anxietyDelta > 0) G.scene.spikeAt = G.et - 1.2;
+    G.replies.push({ task: o.id, text: reply, kind: v.kind });
+    verdict(v.coachNote, good, `${v.kind.replace(/_/g, " ")} ${v.anxietyDelta > 0 ? "+" : ""}${v.anxietyDelta}`);
   } else if (!opening) {
-    G.anx = Math.min(Math.max(G.anx, 94), G.anx + 4 * G.urge);
+    G.anx = Math.min(Math.max(G.anx, 94), G.anx + 3 * G.urge);
   }
-
   if (G.scene.lastThought) echo(G.scene.lastThought);
   G.scene.lastThought = out.thought;
   G.scene.thoughts.push(out.thought);
-  G.scene.lastThoughtAt = G.t;
-  $("#thought-text").textContent = out.thought;
-  th.classList.toggle("weak", good);
-  th.style.animation = "none"; th.offsetHeight; th.style.animation = "";
+  G.scene.lastThoughtAt = G.et;
+  $("#bubble-text").textContent = out.thought;
+  $("#bubble").classList.toggle("weak", good);
+  const b = $("#bubble"); b.style.animation = "none"; b.offsetHeight; b.style.animation = "";
 }
 
 function submitReply(e) {
   e?.preventDefault();
   const text = $("#reply").value.trim();
-  if (!text || G.phase !== "exposure" || G.busy) return;
+  if (!text || G.mode !== "exposure" || G.busy) return;
   $("#reply").value = "";
-  $("#thought").classList.add("loading");
+  $("#bubble").classList.add("loading");
   askVoice(text, false);
 }
 
 function echo(text) {
   const el = document.createElement("span");
   el.textContent = text;
-  el.style.left = `${Math.random() * 60}%`;
-  el.style.top = `${10 + Math.random() * 75}%`;
+  el.style.left = `${4 + Math.random() * 50}%`;
+  el.style.top = `${30 + Math.random() * 30}%`;
   $("#echoes").appendChild(el);
-  setTimeout(() => el.remove(), 7000);
+  setTimeout(() => el.remove(), 6000);
 }
 
 function setAi(on) {
   aiOnline = on;
-  $("#ai-status").textContent = on ? "· AI voice: live" : "· AI voice: offline (built-in thoughts)";
+  $("#ai-status").textContent = on ? "· AI voice: live" : "· AI voice: offline mode";
 }
 
-// ---------- Offline fallback (game always works) ----------
+// ---------- Offline fallback (the game always runs) ----------
 const BANK = {
-  hands: ["What if there's still soap residue you missed between your fingers?", "You touched the tap AFTER washing. So they're dirty again.", "Twenty seconds? Did you actually count, or just feel like you did?", "You'll touch your face in class. Think about what's on your hands.", "The left hand got less scrubbing. You know it did.", "Just once more. Properly this time. Then you'll feel fine."],
-  drawer: ["Did the lock actually catch, or did it just sound like it?", "What if someone opens it while you're gone? Your laptop, your documents…", "You were distracted when you locked it. You weren't paying attention.", "Tug it once. Just once. It takes two seconds.", "The key turned, but did it turn all the way?", "If something's stolen, it'll be your fault for not checking."],
-  door: ["Did you hear the click, or are you remembering yesterday's click?", "The handle might look locked but not be locked.", "Your roommate's stuff is in there too. Imagine telling them.", "You're halfway down the stairs. Going back takes one minute.", "What if the latch didn't catch because you pulled it too fast?", "You'll think about this all through class unless you check."],
-  reels: ["That reel didn't feel finished. It'll bother you all night.", "What if you missed something important in it?", "Watch it once more, properly, and then you can sleep.", "It went too fast. It doesn't count as watched.", "The feeling won't go away until it feels right.", "Just one rewatch. What's the harm?"],
+  brush: ["Seven strokes on the left. Six on the right. Feel that?", "You missed the back molar. You always miss it.", "Uneven. It'll bug you all day.", "Start over. Properly this time."],
+  hands: ["You touched the tap after rinsing.", "Was the towel clean? When was it washed?", "Twenty seconds? Or did you rush to nineteen?", "You'll touch your face at work. Think about that."],
+  skincare: ["The left cheek got less. It feels different.", "Did you pat, or did you rub? It matters.", "Toner before cleanser? Are you sure?", "Wash it off. Do it right."],
+  socks: ["The left seam is higher. You can feel it.", "One is tighter. It's going to bother you.", "They're not even. Nothing will feel right today.", "Off and on. Just once more."],
+  stove: ["Did the flame actually go out?", "What if there's a tiny leak?", "You'll be at work when it happens.", "Just look at the knob. Two seconds."],
+  mop: ["There's a streak by the counter.", "Sticky. You'll step in it tonight.", "Did you get under the edge?", "Mop it all. Corner to corner."],
+  keys: ["Did they go in, or did you just think it?", "You'll be locked out at 9 PM.", "Feel for them. Just through the bag.", "Unzip it. One look."],
+  door: ["Did you hear the click, or remember yesterday's?", "What if it didn't catch?", "Someone could walk right in.", "One rattle. Then you can go."],
 };
-const WEAK = ["…but maybe it's fine.", "Whatever. Maybe.", "…are you sure? …fine.", "…"];
+const WEAK = ["…maybe it's fine.", "…whatever.", "…are you sure? …fine.", "…"];
 
 function localVoice(p) {
-  let verdict = { kind: "none", anxietyDelta: 0, coachNote: "" };
+  let v = { kind: "none", anxietyDelta: 0, coachNote: "" };
   if (p.reply) {
     const t = p.reply.toLowerCase();
-    if (/(ask|check|photo|confirm|text (my|him|her)|call)/.test(t)) verdict = { kind: "reassurance_seeking", anxietyDelta: 10, coachNote: "Asking someone else to check is the compulsion in disguise: relief now, more doubt later." };
-    else if (/(rewatch|wash (it|them) again|once more so|just once)/.test(t)) verdict = { kind: "giving_in", anxietyDelta: 5, coachNote: "Planning the compulsion feeds the urge. Try letting it be unfinished." };
-    else if (/(picture|replay|remember|think back|in my head|step by step)/.test(t)) verdict = { kind: "mental_checking", anxietyDelta: 10, coachNote: "Replaying it in your head is checking, just invisible. The doubt will find a gap." };
-    else if (/(definitely|i know|i heard|i saw|for sure|100|already|clean|it's locked|it is locked|exactly)/.test(t)) verdict = { kind: "arguing_logic", anxietyDelta: 8, coachNote: "Arguing with OCD keeps you in the debate. It always has one more 'but what if'." };
-    else if (/(ocd|thought|feeling|allowed|anxious|uncomfortable|choos|kind)/.test(t)) verdict = { kind: "self_compassion", anxietyDelta: -15, coachNote: "Naming it without obeying it. You let the feeling exist and kept going." };
-    else verdict = { kind: "acceptance", anxietyDelta: -18, coachNote: "You accepted not knowing. That's exactly what starves the doubt." };
+    if (/\b(ask|photo|neighbou?r|mirror|shake|listen|foot|check (it|my|the|again))\b/.test(t)) v = { kind: "reassurance_seeking", anxietyDelta: 10, coachNote: "Asking or checking for proof is the compulsion in disguise: relief now, more doubt later." };
+    else if (/(replay|picture|remember|in my head|think back)/.test(t)) v = { kind: "mental_checking", anxietyDelta: 10, coachNote: "Replaying it in your head is checking, just invisible. The voice will find a gap." };
+    else if (/(one more|let me just|again)/.test(t)) v = { kind: "giving_in", anxietyDelta: 5, coachNote: "Planning the compulsion feeds the urge. Try letting it stay unfinished." };
+    else if (/(definitely|i know|i heard|i saw|exactly|spotless|100|i counted|i checked|i watched|they're clean|properly|turned it off|in order)/.test(t)) v = { kind: "arguing_logic", anxietyDelta: 8, coachNote: "Arguing keeps you in the debate. OCD always has one more 'but what if'." };
+    else if (/(ocd|voice|allowed|anxious|uncomfortable|feeling|what if|not a fact|evidence)/.test(t)) v = { kind: "self_compassion", anxietyDelta: -15, coachNote: "You named it without obeying it, and let the feeling exist while you kept going." };
+    else v = { kind: "acceptance", anxietyDelta: -18, coachNote: "You accepted not knowing. That's exactly what starves the doubt." };
   }
-  const good = ["acceptance", "self_compassion"].includes(verdict.kind);
+  const good = ["acceptance", "self_compassion"].includes(v.kind);
   const pool = BANK[p.scene].filter((x) => !p.recentThoughts.includes(x));
-  const thought = good ? WEAK[Math.floor(Math.random() * WEAK.length)] : (pool[Math.floor(Math.random() * pool.length)] ?? BANK[p.scene][0]);
-  return { verdict, thought, tactic: "doubt" };
+  const thought = good ? WEAK[Math.floor(Math.random() * WEAK.length)] : pool[Math.floor(Math.random() * pool.length)] ?? BANK[p.scene][0];
+  return { verdict: v, thought, tactic: "doubt" };
 }
 
-// ---------- Main loop ----------
-let lastTick = performance.now();
-function tick(now) {
-  const dt = Math.min(0.25, (now - lastTick) / 1000);
-  lastTick = now;
-  if (G && ["task", "exposure", "relief"].includes(G.phase)) {
-    G.t += dt;
-    G.clock += GAME_MIN_PER_SEC * dt;
-    if (G.phase === "exposure") {
-      const since = G.t - G.scene.spikeAt;
-      if (since < 2.0) G.anx = Math.min(Math.max(G.anx, 94), G.anx + 4 * G.urge * dt); // the spike (natural rise caps at 94)
-      else G.anx -= (2.8 / (0.6 + 0.4 * G.urge)) * dt; // habituation: slower when OCD is loud
-      G.anx = clamp(G.anx, 0, 100);
-      G.scene.peak = Math.max(G.scene.peak, G.anx);
-      if (G.anx >= 100) compulse(true);
-      else if (G.anx <= 15) endScene(true);
-      else if (!G.busy && G.t - G.scene.lastThoughtAt > 9) askVoice(null, false);
-    }
-    if (!G.samples.length || G.t - G.samples[G.samples.length - 1].t > 0.25) G.samples.push({ t: G.t, anx: G.anx, scene: G.idx });
-    renderHUD();
-  }
-  requestAnimationFrame(tick);
+// ---------- Outro / end ----------
+async function outro() {
+  G.leftAt = G.clock;
+  setMode("cutscene");
+  for (const p of ["explore", "dialog", "task", "exposure"]) $(`#deck-${p}`).classList.add("hidden");
+  G.dir = 1;
+  G.autoWalk = 1320;
+  await sleep(2600);
+  const late = Math.round(G.leftAt - LEAVE_BY);
+  G.autoWalk = null;
+  say([{ who: "MIRA", text: late > 0 ? `${fmt(G.leftAt)}. ${late} minutes late. But I'm out the door.` : `${fmt(G.leftAt)}. Out the door. On time.` }], endGame);
 }
 
-function renderHUD() {
-  const a = G.anx / 100, s = SCENES[G.idx];
-  document.documentElement.style.setProperty("--anx", a.toFixed(3));
-  $("#anx-fill").style.width = `${G.anx}%`;
-  $("#anx-fill").style.backgroundPosition = `${100 - G.anx}% 0`;
-  $("#anx-num").textContent = Math.round(G.anx);
-  $("#hud-clock").textContent = fmt(G.clock);
-  const projected = s.id === "reels" ? G.clock : G.clock + COMMUTE_MIN;
-  $("#hud-clock").classList.toggle("late", projected > s.deadline);
-  const dots = Math.round(((G.urge - 0.5) / 2) * 4) + 1;
-  $("#hud-urge").textContent = "●".repeat(dots) + "○".repeat(5 - dots);
-  $("#hud-comp").textContent = G.comp;
-  $("#hud-res").textContent = G.res;
-  $("#btn-compulse").style.setProperty("--urge", ((G.urge - 0.5) / 2).toFixed(2));
-  $("#scene-art").classList.toggle("shake", G.anx > 82 || $("#scene-art").classList.contains("shake") && G.phase === "relief");
-  document.body.classList.toggle("blur", G.anx > 60);
-}
-
-// ---------- Heartbeat ----------
-function initAudio() {
-  if (audio) return;
-  try { audio = new AudioContext(); } catch { return; }
-  const beat = () => {
-    const active = G && ["exposure", "relief", "task"].includes(G.phase);
-    if (active && !muted && audio.state === "running") { thump(0); thump(0.16); }
-    const bpm = 55 + (G ? G.anx : 0) * 0.85;
-    setTimeout(beat, 60000 / bpm);
-  };
-  beat();
-}
-function thump(delay) {
-  const t = audio.currentTime + delay;
-  const o = audio.createOscillator(), g = audio.createGain();
-  o.frequency.setValueAtTime(70, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.12);
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25 + 0.35 * (G.anx / 100), t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
-  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 0.2);
-}
-function click() {
-  if (!audio || muted) return;
-  const t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
-  o.type = "square"; o.frequency.setValueAtTime(900, t);
-  g.gain.setValueAtTime(0.08, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
-  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 0.06);
-}
-
-// ---------- End ----------
 async function endGame() {
-  G.phase = "end";
+  G.mode = "end";
   document.documentElement.style.setProperty("--anx", "0");
-  document.body.classList.remove("blur");
   show("#screen-end");
-  const late = Math.round(G.arrival - SCENES[0].deadline);
-  const lateSleep = Math.round(G.sleepAt - SCENES[3].deadline);
-  $("#end-title").textContent = G.comp === 0 ? "You didn't check once today." : G.res >= 3 ? "Harder than it looks, and you did it." : "OCD was loud today.";
+  const late = Math.round(G.leftAt - LEAVE_BY);
+  const lost = G.perScene.reduce((m, p) => m + p.compulsions * OBJ.find((o) => o.id === p.task).comp.cost, 0);
+  $("#end-title").textContent = G.comp === 0 ? "NOT ONE EXTRA CHECK" : G.res >= 6 ? "LOUD MORNING. YOU STILL WON." : "THE VOICE WAS LOUD TODAY";
+  $("#end-sub").textContent = late > 0 ? `Out the door at ${fmt(G.leftAt)}, ${late} min late.` : `Out the door at ${fmt(G.leftAt)}, on time.`;
   $("#end-stats").innerHTML = `
-    <div><b>${fmt(G.arrival)}</b><small>${late > 0 ? `reached class, ${late} min late` : "reached class on time"}</small></div>
-    <div><b>${fmt(G.sleepAt)}</b><small>${lateSleep > 0 ? `asleep, ${lateSleep} min past midnight` : "asleep before midnight"}</small></div>
-    <div><b>${G.comp}</b><small>compulsions (~${totalCost()} min lost)</small></div>
-    <div><b>${G.res} / 4</b><small>urges that passed on their own</small></div>`;
+    <div><b>${fmt(G.leftAt)}</b><small>${late > 0 ? `left ${late} min late` : "left on time"}</small></div>
+    <div><b>${G.comp}</b><small>compulsion${G.comp === 1 ? "" : "s"} (~${lost} min lost)</small></div>
+    <div><b>${G.res} / ${OCD_COUNT}</b><small>urges that passed on their own</small></div>
+    <div><b>${heartsHTML(G.hearts, 18)}</b><small>energy left for work</small></div>`;
   drawChart();
   const stats = {
-    arrivedAtClass: fmt(G.arrival), minutesLateToClass: Math.max(0, late),
-    fellAsleepAt: fmt(G.sleepAt), compulsionsTotal: G.comp, urgesThatPassedWithoutCompulsion: G.res,
-    perScene: G.perScene, playerReplies: G.replies.slice(-12), ocdVolumeAtEndOfDay: +G.urge.toFixed(2),
+    leftHomeAt: fmt(G.leftAt), minutesLate: Math.max(0, late), compulsionsTotal: G.comp, minutesLostToCompulsions: lost,
+    urgesThatPassedWithoutCompulsion: G.res, outOf: OCD_COUNT, energyHeartsLeft: G.hearts,
+    perTask: G.perScene, playerReplies: G.replies.slice(-12), ocdVolumeAtEnd: +G.urge.toFixed(2),
   };
   let r = null;
   if (aiOnline) {
@@ -507,63 +477,314 @@ async function endGame() {
     } catch {}
   }
   r ??= localRecap(stats);
-  $("#recap").innerHTML = "";
-  const h = document.createElement("h3"); h.textContent = r.title;
-  const p1 = document.createElement("p"); p1.textContent = r.reflection;
-  const p2 = document.createElement("p"); p2.innerHTML = "<b>Your strongest moment:</b> "; p2.appendChild(document.createTextNode(r.strongestMoment));
-  const p3 = document.createElement("p"); p3.className = "tip"; p3.innerHTML = "<b>Try tomorrow:</b> "; p3.appendChild(document.createTextNode(r.tipForTomorrow));
-  $("#recap").append(h, p1, p2, p3);
-}
-
-function totalCost() {
-  let m = 0;
-  G.perScene.forEach((p, i) => (m += p.compulsions * SCENES[i].compCost));
-  return m;
+  const box = $("#recap"); box.innerHTML = "";
+  const add = (tag, cls, label, text) => { const el = document.createElement(tag); if (cls) el.className = cls; if (label) el.innerHTML = `<b>${label}</b> `; el.appendChild(document.createTextNode(text)); box.appendChild(el); };
+  add("h3", "", "", r.title); add("p", "", "", r.reflection); add("p", "", "STRONGEST MOMENT:", r.strongestMoment); add("p", "tip", "TRY TOMORROW:", r.tipForTomorrow);
 }
 
 function localRecap(s) {
   const best = s.playerReplies.find((r) => ["acceptance", "self_compassion"].includes(r.kind));
   return {
-    title: s.compulsionsTotal ? "A loud day, still survived" : "A quiet win",
-    reflection: `You did ${s.compulsionsTotal} compulsions and let ${s.urgesThatPassedWithoutCompulsion} urges pass on their own. Every check bought a few seconds of relief and a louder voice. Every time you sat with it, the wave peaked and fell without your help.`,
-    strongestMoment: best ? `"${best.text}": you stopped debating the doubt and let it be uncertain.` : "Each time you waited instead of checking, even for a few seconds, counts.",
-    tipForTomorrow: "Lock the door once, say “maybe, maybe not” out loud, and walk away without looking back.",
+    title: s.compulsionsTotal ? "A loud morning, still survived" : "A quiet win",
+    reflection: `You did ${s.compulsionsTotal} compulsions and let ${s.urgesThatPassedWithoutCompulsion} urges pass on their own. Every check bought a few seconds of relief and a louder voice. Every time you let it be, the wave peaked and fell without your help.`,
+    strongestMoment: best ? `"${best.text}": you stopped debating the doubt and let it stay uncertain.` : "Every second you waited instead of checking counts.",
+    tipForTomorrow: "Lock the door once, say “maybe, maybe not” out loud, and walk to the bus without looking back.",
   };
 }
 
 function drawChart() {
   const c = $("#chart"), x = c.getContext("2d");
-  const W = c.width, H = c.height, P = 30;
-  x.clearRect(0, 0, W, H);
+  const Wc = c.width, Hc = c.height, P = 30;
+  x.clearRect(0, 0, Wc, Hc);
   const pts = G.samples;
-  if (!pts.length) return;
-  const T = pts[pts.length - 1].t || 1;
-  const X = (t) => P + (t / T) * (W - 2 * P), Y = (a) => H - P - (a / 100) * (H - 2 * P);
-  x.strokeStyle = "#262b36"; x.lineWidth = 1;
-  for (const a of [0, 50, 100]) { x.beginPath(); x.moveTo(P, Y(a)); x.lineTo(W - P, Y(a)); x.stroke(); }
-  x.fillStyle = "#9097a6"; x.font = "12px system-ui";
-  x.fillText("anxiety", 4, 14);
-  // scene labels
-  let lastScene = -1;
-  for (const p of pts) if (p.scene !== lastScene) { lastScene = p.scene; x.fillText(SCENES[p.scene].title, X(p.t) + 4, H - 8); x.strokeStyle = "#262b36"; x.beginPath(); x.moveTo(X(p.t), P); x.lineTo(X(p.t), H - P); x.stroke(); }
+  if (pts.length < 2) return;
+  const T = pts[pts.length - 1].t || 1, T0 = pts[0].t;
+  const X = (t) => P + ((t - T0) / (T - T0 || 1)) * (Wc - 2 * P), Y = (a) => Hc - P - (a / 100) * (Hc - 2 * P);
+  x.strokeStyle = "#d8c0a0"; x.lineWidth = 2;
+  for (const a of [0, 50, 100]) { x.beginPath(); x.moveTo(P, Y(a)); x.lineTo(Wc - P, Y(a)); x.stroke(); }
+  x.fillStyle = "#5a3a31"; x.font = "16px VT323, monospace";
+  x.fillText("ANXIETY", 6, 18);
   const grad = x.createLinearGradient(0, Y(100), 0, Y(0));
-  grad.addColorStop(0, "#ff5d6c"); grad.addColorStop(0.5, "#f2b84b"); grad.addColorStop(1, "#5fd3a5");
-  x.strokeStyle = grad; x.lineWidth = 2.5; x.beginPath();
-  pts.forEach((p, i) => (i ? x.lineTo(X(p.t), Y(p.anx)) : x.moveTo(X(p.t), Y(p.anx))));
+  grad.addColorStop(0, "#c8483a"); grad.addColorStop(0.55, "#e0a040"); grad.addColorStop(1, "#4f9a6e");
+  x.strokeStyle = grad; x.lineWidth = 4; x.lineJoin = "round";
+  x.beginPath();
+  let pen = false, lastScene = -1;
+  for (const p of pts) {
+    if (p.anx == null) { pen = false; continue; }
+    if (!pen) { x.moveTo(X(p.t), Y(p.anx)); pen = true; } else x.lineTo(X(p.t), Y(p.anx));
+  }
   x.stroke();
+  for (const p of pts) if (p.scene != null && p.scene !== lastScene) {
+    lastScene = p.scene;
+    x.fillStyle = "#5a3a31"; x.fillText(OBJ[p.scene].id.toUpperCase(), X(p.t) + 2, Hc - 8);
+  }
   for (const e of G.events) {
-    const near = pts.reduce((b, p) => (Math.abs(p.t - e.t) < Math.abs(b.t - e.t) ? p : b), pts[0]);
-    x.fillStyle = e.type === "comp" ? "#ff5d6c" : "#5fd3a5";
-    x.beginPath(); x.arc(X(e.t), Y(e.type === "comp" ? Math.max(near.anx, 60) : near.anx), 6, 0, 7); x.fill();
+    x.fillStyle = e.type === "comp" ? "#c8483a" : "#4f9a6e"; x.strokeStyle = "#2b1b17"; x.lineWidth = 2;
+    x.fillRect(X(e.t) - 5, Y(e.anx) - 5, 10, 10); x.strokeRect(X(e.t) - 5, Y(e.anx) - 5, 10, 10);
   }
 }
 
-// ---------- Wire up ----------
-$("#btn-start").onclick = () => { initAudio(); audio?.resume(); newGame(); startScene(0); };
-$("#btn-inter").onclick = () => enterScene();
+// ---------- Particles ----------
+function burst(x, y, color, n) {
+  for (let i = 0; i < n; i++) G.parts.push({ x, y, vx: (Math.random() - 0.5) * 40, vy: -10 - Math.random() * 30, life: 0.8 + Math.random() * 0.5, color });
+}
+
+// ---------- HUD ----------
+function fmt(min) {
+  min = Math.round(min);
+  const h24 = Math.floor(min / 60) % 24, m = min % 60;
+  const h = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${h}:${String(m).padStart(2, "0")} ${h24 < 12 ? "AM" : "PM"}`;
+}
+
+const HEART = [".XX.XX.", "XXXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..."];
+function heartSVG(fill, size = 26) {
+  let rects = "";
+  HEART.forEach((row, y) => [...row].forEach((ch, x) => {
+    if (ch !== "X") return;
+    const col = fill >= 1 || (fill > 0 && x <= 3) ? (x + y < 3 ? "#ffc2cf" : "#f08aa0") : "#6b4a50";
+    rects += `<rect x="${x}" y="${y}" width="1" height="1" fill="${col}"/>`;
+  }));
+  return `<svg viewBox="-0.5 -0.5 8 7" width="${size}" height="${size * 0.92}" shape-rendering="crispEdges"><path d="M0.5 0.5h3v1h-3zM3.5 0.5h3" fill="none"/>${rects}</svg>`;
+}
+function heartsHTML(h, size) {
+  let s = "";
+  for (let i = 0; i < 5; i++) s += heartSVG(clamp(h - i, 0, 1), size);
+  return s;
+}
+
+let lastHearts = -1;
+function renderHUD() {
+  const a = G.anx / 100;
+  document.documentElement.style.setProperty("--anx", a.toFixed(3));
+  $("#anx-fill").style.width = `${G.anx}%`;
+  $("#urge-fill").style.width = `${((G.urge - 0.5) / 2) * 100}%`;
+  const [hm, ap] = fmt(G.clock).split(" ");
+  $("#clock").textContent = hm; $("#ampm").textContent = ap;
+  $(".clockbox").classList.toggle("late", G.clock > LEAVE_BY);
+  if (G.hearts !== lastHearts) { $("#hearts").innerHTML = heartsHTML(G.hearts); lastHearts = G.hearts; }
+  $("#btn-compulse").style.setProperty("--urge", ((G.urge - 0.5) / 2).toFixed(2));
+  $("#viewport").classList.toggle("shake", G.anx > 82 && (G.mode === "exposure" || G.mode === "relief"));
+  const pc = $("#portrait").getContext("2d");
+  pc.clearRect(0, 0, 16, 13);
+  pc.drawImage(headOnly(G.asleep ? "sleep" : G.anx > 60 ? "worry" : "open"), 0, 0);
+}
+function renderObjective() {
+  const o = OBJ[G.obj];
+  $("#obj-label").textContent = o ? o.label : "Go to work";
+}
+
+function toast(text, bad = false) {
+  const t = $("#toast");
+  t.textContent = text; t.className = bad ? "bad" : "";
+  clearTimeout(toast.h);
+  toast.h = setTimeout(() => t.classList.add("hidden"), 1800);
+}
+
+// ---------- Main loop ----------
+const ctx = $("#world").getContext("2d");
+ctx.imageSmoothingEnabled = false;
+let last = performance.now();
+
+function tick(now) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  if (G && G.mode !== "end" && $("#screen-game").classList.contains("active")) {
+    update(dt);
+    render();
+  }
+  requestAnimationFrame(tick);
+}
+
+function update(dt) {
+  G.t += dt;
+  const timed = ["explore", "task", "exposure", "relief", "passed"].includes(G.mode);
+  if (timed) G.clock += MIN_PER_SEC * dt;
+
+  // dialog typewriter
+  if (G.mode === "dialog" && G.dialog) {
+    const line = G.dialog.lines[G.dialog.i];
+    if (G.dialog.shown < line.text.length) { G.dialog.shown = Math.min(line.text.length, G.dialog.shown + 50 * dt); renderDialog(); }
+  }
+
+  // walking
+  G.moving = false;
+  if (G.mode === "explore" && !G.asleep) {
+    const dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    if (dir) {
+      G.dir = dir; G.moving = true;
+      G.x = clamp(G.x + dir * SPEED * dt, 4, 992);
+    }
+    G.anx = Math.max(0, G.anx - 8 * dt);
+  }
+  if (G.mode === "cutscene" && G.autoWalk) { G.moving = true; G.x += SPEED * 0.8 * dt; }
+  if (G.moving) G.walkT += dt;
+
+  // hold-to-scrub
+  if (G.mode === "task" && G.task?.type === "hold" && G.holdE && !G.task.finished) {
+    if (Math.random() < 0.3) burst(G.x + 8, TOP_Y + 14, "#e6f6ff", 1);
+    setP(G.task.p + dt / G.task.dur);
+    $("#task-fill").style.width = `${G.task.p * 100}%`;
+  }
+
+  // anxiety dynamics
+  if (G.mode === "exposure" || G.mode === "relief") {
+    G.et += dt;
+    if (G.mode === "exposure") {
+      const since = G.et - G.scene.spikeAt;
+      if (since < 2) G.anx = Math.min(Math.max(G.anx, 94), G.anx + 4 * G.urge * dt);
+      else G.anx -= (3.6 / (0.6 + 0.4 * G.urge)) * dt; // habituation: slower when the voice is loud
+      G.anx = clamp(G.anx, 0, 100);
+      G.scene.peak = Math.max(G.scene.peak, G.anx);
+      if (G.anx >= 100) compulse(true);
+      else if (G.anx <= 15) endScene(true);
+      else if (!G.busy && G.et - G.scene.lastThoughtAt > 8) askVoice(null, false);
+    }
+    const lastS = G.samples[G.samples.length - 1];
+    if (!lastS || G.et - lastS.t > 0.2) G.samples.push({ t: G.et, anx: G.anx, scene: G.obj });
+  }
+
+  // particles
+  for (const p of G.parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 40 * dt; p.life -= dt; }
+  G.parts = G.parts.filter((p) => p.life > 0);
+  if (G.bob) G.bob = Math.max(0, G.bob - dt);
+
+  // camera
+  const [lo, hi] = G.outside ? [1040, 1064] : [0, 1040 - W];
+  const target = clamp(G.x + 8 - W / 2, lo, hi);
+  G.cam += (target - G.cam) * Math.min(1, dt * 8);
+  if (Math.abs(target - G.cam) > 300) G.cam = target;
+
+  renderHUD();
+}
+
+function nearActive() {
+  const o = OBJ[G.obj];
+  return o && G.mode === "explore" && Math.abs(G.x + 8 - o.at) < 16 && (!G.asleep || o.id === "wake");
+}
+
+function render() {
+  const cam = Math.round(G.cam);
+  ctx.clearRect(0, 0, W, H);
+  drawWorld(ctx, cam, G);
+
+  const o = OBJ[G.obj];
+  if (o && G.mode === "explore" && !nearActive()) drawArrow(ctx, o.at - cam, o.ay, G.t);
+
+  // Mira
+  if (G.asleep) {
+    drawSprite(ctx, headOnly("sleep"), 18 - cam, 66);
+    ctx.fillStyle = "#d97a93"; ctx.fillRect(30 - cam, 78, 8, 14);
+    if (Math.floor(G.t * 2) % 2) { ctx.fillStyle = "#2b1b17"; ctx.font = "8px Silkscreen, monospace"; ctx.fillText("z", 38 - cam, 64); ctx.fillText("Z", 44 - cam, 58); }
+  } else {
+    const frame = G.moving ? Math.floor(G.walkT * 8) % 2 : 0;
+    const jitter = G.anx > 70 && G.mode === "exposure" ? Math.round(Math.random() * 2 - 1) : 0;
+    const bob = G.bob ? Math.round(Math.sin(G.t * 30)) : 0;
+    const face = G.anx > 60 ? "worry" : "open";
+    drawSprite(ctx, girl({ outfit: G.outfit, feet: G.feet, frame, face }), G.x - cam + jitter, TOP_Y + bob, G.dir < 0);
+  }
+  for (const p of G.parts) { ctx.fillStyle = p.color; ctx.fillRect(Math.round(p.x - cam), Math.round(p.y), 2, 2); }
+  if (nearActive()) drawKeyHint(ctx, (G.asleep ? 30 : G.x + 8) - cam, (G.asleep ? 50 : TOP_Y - 14), "E");
+
+  // anxiety tint + static
+  const a = G.anx / 100;
+  if (a > 0.05) {
+    ctx.fillStyle = `rgba(45, 10, 45, ${0.4 * a})`; ctx.fillRect(0, 0, W, H);
+    if (a > 0.55) { ctx.fillStyle = "rgba(0,0,0,0.5)"; for (let i = 0; i < 60 * a; i++) ctx.fillRect((Math.random() * W) | 0, (Math.random() * H) | 0, 1, 1); }
+  }
+
+  // bubble follows her head
+  if (!$("#bubble").classList.contains("hidden")) {
+    const b = $("#bubble");
+    b.style.left = `${clamp(((G.x + 8 - cam) / W) * 100, 26, 74)}%`;
+    b.style.top = `${((TOP_Y - 6) / H) * 100}%`;
+  }
+}
+
+// ---------- Audio ----------
+function initAudio() {
+  if (audio) return;
+  try { audio = new AudioContext(); } catch { return; }
+  const beat = () => {
+    if (G && (G.mode === "exposure" || G.mode === "relief") && !muted && audio.state === "running") { thump(0); thump(0.16); }
+    setTimeout(beat, 60000 / (55 + (G ? G.anx : 0) * 0.85));
+  };
+  beat();
+}
+function tone(freq, dur, type = "square", vol = 0.06) {
+  if (!audio || muted) return;
+  const t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+function thump(delay) {
+  const t = audio.currentTime + delay, o = audio.createOscillator(), g = audio.createGain();
+  o.frequency.setValueAtTime(70, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.12);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25 + 0.35 * (G.anx / 100), t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
+  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 0.2);
+}
+const click = () => tone(880, 0.05);
+const blip = () => tone(520, 0.04, "square", 0.04);
+
+// ---------- Input ----------
+function onKey(k) {
+  if (!G) return;
+  if (G.mode === "dialog" && k === "E") return advanceDialog();
+  if (G.mode === "explore" && k === "E") {
+    if (nearActive()) { click(); startTask(); }
+    return;
+  }
+  if (G.mode === "task") taskKey(k);
+}
+addEventListener("keydown", (e) => {
+  if (document.activeElement === $("#reply")) return;
+  const k = e.key.toLowerCase();
+  const map = { arrowleft: "left", a: "left", arrowright: "right", d: "right", e: "E", " ": "E", enter: "E", 1: "1", 2: "2", 3: "3" };
+  const m = map[k];
+  if (!m) return;
+  e.preventDefault();
+  if (m === "left") keys.left = true;
+  if (m === "right") keys.right = true;
+  if (m === "E") G && (G.holdE = true);
+  if (!e.repeat) onKey(m);
+});
+addEventListener("keyup", (e) => {
+  const k = e.key.toLowerCase();
+  if (k === "arrowleft" || k === "a") keys.left = false;
+  if (k === "arrowright" || k === "d") keys.right = false;
+  if (k === "e" || k === " " || k === "enter") G && (G.holdE = false);
+});
+document.querySelectorAll("[data-hold]").forEach((b) => {
+  const dir = b.dataset.hold;
+  b.addEventListener("pointerdown", (e) => { e.preventDefault(); keys[dir] = true; });
+  for (const ev of ["pointerup", "pointerleave", "pointercancel"]) b.addEventListener(ev, () => (keys[dir] = false));
+});
+document.querySelectorAll("[data-tap]").forEach((b) => (b.onclick = () => onKey("E")));
+$(".dialog").onclick = () => onKey("E");
 $("#btn-compulse").onclick = () => compulse(false);
 $("#reply-form").onsubmit = submitReply;
-$("#btn-replay").onclick = () => { newGame(); startScene(0); };
-$("#btn-mute").onclick = () => { muted = !muted; $("#btn-mute").textContent = muted ? "🔇" : "🔊"; };
+$("#btn-mute").onclick = () => { muted = !muted; $("#btn-mute").textContent = muted ? "×" : "♪"; };
+
+function start() {
+  initAudio(); audio?.resume();
+  newGame();
+  show("#screen-game");
+  renderObjective();
+  lastHearts = -1;
+  say([
+    { who: "ALARM", text: "BEEP. BEEP. BEEP. 7:30 AM." },
+    { who: "MIRA", text: "Okay. Normal morning. Brush, wash, skincare, dress, tea, keys, door. Out by 8:45." },
+    { who: "THE VOICE", text: "Normal? Sure. We'll see." },
+  ]);
+}
+$("#btn-start").onclick = start;
+$("#btn-replay").onclick = start;
+
+// title art
+$("#title-girl").getContext("2d").drawImage(girl({ outfit: "pj" }), 0, 0);
+$("#title-voice").getContext("2d").drawImage(voiceSprite(), 0, 0);
+$("#voice-face").getContext("2d").drawImage(voiceSprite(), 0, 0);
 setAi(true);
 requestAnimationFrame(tick);
+window.__G = () => G; window.__OBJ = OBJ;

@@ -3,106 +3,140 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>One More Check: a day inside my OCD</title>
-  <meta name="description" content="A playable game about OCD compulsions (re-washing, re-checking locks, rewatching reels) and how resisting them actually works." />
+  <title>One More Check: a morning with OCD</title>
+  <meta name="description" content="A retro game about getting out the door with OCD: brushing, washing, skincare, socks, the stove, the keys, the door. An AI plays the voice in her head." />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔁</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=VT323&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
-  <div id="vignette"></div>
-
   <!-- TITLE -->
   <section id="screen-title" class="screen active">
-    <div class="card title-card">
-      <p class="eyebrow">LARPATHON · a real problem, playable</p>
-      <h1>One More Check</h1>
-      <p class="lede">A day inside my OCD.</p>
-      <p>I wash my hands, then wash them again. I lock my drawer, walk away, and come back to tug the lock. I close the door and check the handle once, five times. At night I rewatch reels until they feel <em>“just right.”</em></p>
-      <p>In this game an AI plays the voice in my head. Every compulsion makes the anxiety go away <strong>right now</strong>, and makes it come back <strong>louder</strong>. The only way out is slower: sit with the doubt and let it fade.</p>
-      <div class="how">
-        <div><span>🔁</span><b>Do the compulsion</b><small>instant relief, costs time, urge grows</small></div>
-        <div><span>🫁</span><b>Sit with it</b><small>anxiety peaks, then fades on its own</small></div>
-        <div><span>💬</span><b>Talk back</b><small>the AI judges your reply. Arguing feeds it, accepting starves it</small></div>
+    <div class="select-card">
+      <div class="select-band">
+        <h1>ONE MORE CHECK</h1>
+        <p>As you wake up, you look around to see… the voice is already awake too.</p>
       </div>
-      <button id="btn-start" class="primary big">Start my day</button>
-      <p class="fine">Made by someone who lives with OCD. A game, not medical advice. <span id="ai-status"></span></p>
-    </div>
-  </section>
-
-  <!-- INTERSTITIAL -->
-  <section id="screen-inter" class="screen">
-    <div class="card inter-card">
-      <p class="eyebrow" id="inter-time">8:00 AM</p>
-      <h2 id="inter-title">Wash hands</h2>
-      <p id="inter-text"></p>
-      <button id="btn-inter" class="primary">Go</button>
+      <div class="select-row">
+        <div class="pcard pink">
+          <div class="ptag">1P</div>
+          <canvas class="psprite" id="title-girl" width="16" height="28"></canvas>
+          <div class="pname">MIRA</div><div class="prole">OFFICE WORKER</div>
+        </div>
+        <div class="pcard story">
+          <p>7:30 AM. Mira has to be out the door by <b>8:45</b>.</p>
+          <p>Brush. Wash. Skincare. Dress. Socks. Tea. Keys. Door.</p>
+          <p>Easy, unless every task comes with a voice that says <em>“one more time.”</em></p>
+          <div class="legend-grid">
+            <span><b class="cap">↻</b> compulsion: instant relief, costs time, voice gets louder</span>
+            <span><b class="cap">…</b> let it be: anxiety peaks, then fades on its own</span>
+            <span><b class="cap">💬</b> talk back: the AI judges you. Arguing feeds it, accepting starves it</span>
+          </div>
+        </div>
+        <div class="pcard navy">
+          <div class="ptag red">CPU</div>
+          <canvas class="psprite" id="title-voice" width="16" height="12"></canvas>
+          <div class="pname">THE VOICE</div><div class="prole">OCD · AI</div>
+        </div>
+      </div>
+      <div class="select-foot">
+        <button id="btn-start" class="btn big">▶ START</button>
+        <p class="fine">◀ ▶ / A D move · E / SPACE interact · made by someone who lives with OCD · a game, not medical advice <span id="ai-status"></span></p>
+      </div>
     </div>
   </section>
 
   <!-- GAME -->
   <section id="screen-game" class="screen">
-    <header id="hud">
-      <div class="hud-block">
-        <small id="hud-clock-label">Class at 9:30 AM</small>
-        <div id="hud-clock" class="mono">7:50 AM</div>
-      </div>
-      <div class="hud-block grow">
-        <small>Anxiety</small>
-        <div class="meter"><div id="anx-fill"></div><span id="anx-num">0</span></div>
-      </div>
-      <div class="hud-block">
-        <small>OCD volume</small>
-        <div id="hud-urge" class="mono">●●○○○</div>
-      </div>
-      <div class="hud-block">
-        <small>Checked / Resisted</small>
-        <div class="mono"><span id="hud-comp">0</span> / <span id="hud-res">0</span></div>
-      </div>
-      <button id="btn-mute" title="Heartbeat sound">🔊</button>
-    </header>
+    <div id="frame">
+      <div id="viewport">
+        <canvas id="world" width="256" height="144"></canvas>
+        <div id="vignette"></div>
+        <div id="echoes"></div>
 
-    <main id="stage">
-      <div id="echoes"></div>
-      <div id="scene-art"></div>
-      <p id="scene-instruction"></p>
-      <div id="task-controls"></div>
+        <div id="hud">
+          <div class="hud-left panel-brown">
+            <div class="portrait"><canvas id="portrait" width="16" height="13"></canvas></div>
+            <div class="bars">
+              <div class="bar red"><div id="anx-fill"></div><span>ANXIETY</span></div>
+              <div class="bar blue"><div id="urge-fill"></div><span>OCD VOLUME</span></div>
+              <div class="clockbox"><span class="coin">◷</span><span id="clock">7:30</span><small id="ampm">AM</small><small class="leave">OUT BY 8:45</small></div>
+            </div>
+          </div>
+          <div class="hud-right">
+            <div id="hearts" title="Energy: every compulsion costs half a heart"></div>
+            <div class="objective panel-brown"><span class="tri">▶</span><span id="obj-label">Get out of bed</span></div>
+          </div>
+        </div>
 
-      <div id="thought-wrap" class="hidden">
-        <div id="thought" class="thought"><span id="thought-text">…</span></div>
-        <div id="verdict" class="verdict hidden"></div>
+        <div id="bubble" class="hidden"><span id="bubble-text">…</span></div>
+        <div id="toast" class="hidden"></div>
       </div>
 
-      <div id="exposure-controls" class="hidden">
-        <button id="btn-compulse" class="compulse">🔁 <span id="compulse-label">Check again</span></button>
-        <div class="resist-box">
-          <form id="reply-form" autocomplete="off">
-            <input id="reply" maxlength="200" placeholder="Talk back to the thought… (or just wait)" />
-            <button type="submit" class="primary">Reply</button>
-          </form>
-          <div id="chips"></div>
-          <p class="hint" id="resist-hint">Not doing anything <em>is</em> resisting. Watch the meter.</p>
+      <!-- lower deck: changes with game state -->
+      <div id="deck">
+        <div id="deck-explore" class="deck-pane">
+          <div class="touch">
+            <button class="btn sq" data-hold="left">◀</button>
+            <button class="btn sq" data-hold="right">▶</button>
+          </div>
+          <p class="hint">Walk to the <b class="gold">▼</b> and press <b class="cap">E</b></p>
+          <div class="touch"><button class="btn sq" data-tap="E">E</button></div>
+        </div>
+
+        <div id="deck-dialog" class="deck-pane hidden">
+          <div class="dialog panel-cream">
+            <div class="who" id="dialog-who">MIRA</div>
+            <p id="dialog-text"></p>
+            <span class="next">▼</span>
+          </div>
+        </div>
+
+        <div id="deck-task" class="deck-pane hidden">
+          <div class="task panel-cream">
+            <div class="task-head"><b id="task-title">Brush</b><span id="task-instr"></span></div>
+            <div class="progress"><div id="task-fill"></div></div>
+            <div id="task-buttons" class="task-buttons"></div>
+          </div>
+        </div>
+
+        <div id="deck-exposure" class="deck-pane hidden">
+          <div class="voicebox panel-navy">
+            <canvas id="voice-face" width="16" height="12"></canvas>
+            <div class="voice-main">
+              <div id="verdict" class="verdict hidden"></div>
+              <form id="reply-form" autocomplete="off">
+                <input id="reply" maxlength="200" placeholder="Talk back to the voice… or just wait it out" />
+                <button type="submit" class="btn">SAY</button>
+              </form>
+              <div id="chips"></div>
+            </div>
+            <button id="btn-compulse" class="btn compulse">↻ <span id="compulse-label">AGAIN</span><small id="compulse-cost">+4 min</small></button>
+          </div>
         </div>
       </div>
-    </main>
+      <button id="btn-mute" class="btn tiny" title="Sound">♪</button>
+    </div>
   </section>
 
   <!-- END -->
   <section id="screen-end" class="screen">
-    <div class="card end-card">
-      <p class="eyebrow">End of day</p>
-      <h2 id="end-title">How the day went</h2>
+    <div class="end-card panel-cream">
+      <div class="end-band"><h2 id="end-title">OUT THE DOOR</h2><p id="end-sub"></p></div>
       <div id="end-stats" class="stats"></div>
       <div class="chart-wrap">
-        <canvas id="chart" width="900" height="260"></canvas>
-        <p class="legend"><span class="dot red"></span>compulsion <span class="dot green"></span>urge passed on its own · see the sawtooth? every check buys a few seconds of relief and a bigger spike.</p>
+        <canvas id="chart" width="900" height="240"></canvas>
+        <p class="legend"><span class="dot red"></span>compulsion <span class="dot green"></span>urge passed on its own · every check buys a few seconds of relief and a bigger spike. Resisting is a slow slope down.</p>
       </div>
-      <div id="recap" class="recap"><p class="muted">The voice is writing your day's reflection…</p></div>
+      <div id="recap" class="recap panel-navy"><p>The voice is writing about your morning…</p></div>
       <details class="erp">
-        <summary>Why “sitting with it” works (ERP)</summary>
-        <p>Exposure and Response Prevention is the main evidence-based therapy for OCD. A compulsion teaches your brain “that was dangerous, and checking saved you,” so the next doubt is stronger. When you let the anxiety peak and fall without checking, your brain learns the doubt is survivable. That is <b>habituation</b>, and the urge gets quieter over time.</p>
-        <p>If OCD is taking hours of your day, talk to a professional. In India: <b>Tele-MANAS 14416</b> (free, 24×7) or <b>iCall 9152987821</b>.</p>
+        <summary>Why “let it be” works (ERP)</summary>
+        <p>Exposure and Response Prevention is the main evidence-based therapy for OCD. A compulsion teaches your brain “that was dangerous, and checking saved you,” so the next doubt comes back stronger. When you let the anxiety peak and fall without checking, your brain learns the doubt is survivable. That's <b>habituation</b>, and the voice gets quieter over time.</p>
+        <p>If OCD takes hours of your day, talk to a professional. India: <b>Tele-MANAS 14416</b> (free, 24×7) · <b>iCall 9152987821</b>.</p>
       </details>
-      <button id="btn-replay" class="primary">Play the day again</button>
+      <button id="btn-replay" class="btn big">↻ PLAY THE MORNING AGAIN</button>
     </div>
   </section>
 
