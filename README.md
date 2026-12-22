@@ -1,19 +1,22 @@
 # One More Check 🔁
 
-**A day inside my OCD, as a playable game.** Built for LARPATHON (Dec 22, 2026).
+**A morning with my OCD, as a playable retro game.** Built for LARPATHON (Dec 22, 2026).
 
-I live with OCD. I re-wash my hands, go back to tug my drawer lock, re-check the door handle, and rewatch reels until they feel "just right". This game puts you through that day, with Claude playing the intrusive voice in my head.
+I live with OCD. Getting out of the house in the morning means brushing until both sides feel even, re-washing my hands, redoing my skincare, pulling my socks off and on, checking the gas, re-mopping, checking my bag for keys, and rattling the front door. This game puts you through that morning as **Mira**, a retro pixel-art office worker, with Claude playing the voice in her head.
 
-## How it plays
+## The story
+
+7:30 AM. Mira wakes up in her pajamas and has to be out the door by **8:45**. Walk her through a side-scrolling house (bedroom, bathroom, kitchen, hallway, street) and do the routine: brush, wash hands, skincare, change into office clothes, socks, tea (gas off!), mop the spill, bag and keys, lock the door. Eight of those tasks trigger the voice.
 
 | Game element | The real problem | How you face it |
 |---|---|---|
-| **Anxiety meter** | After every ordinary task (wash, lock, close, scroll), doubt spikes. | Watch it peak and fall on its own if you don't feed it. |
-| **The compulsion button** | Checking gives instant relief, but the doubt returns *higher*, and the button grows and pulses as the urge gets stronger. | Every press costs clock time and makes the OCD louder. |
-| **Talk back** | The voice argues, finds loopholes, asks "what if". | Type a reply. Claude judges it with ERP principles: arguing or seeking reassurance feeds the doubt (+anxiety); accepting uncertainty starves it (−anxiety). The voice adapts and grows weaker when you accept. |
-| **The clock** | Compulsions make me late to class and late to sleep. | Resist to reach class by 9:30 AM and sleep by midnight. |
-| **OCD volume** | Each compulsion strengthens the next urge; each resisted urge weakens it. | Carries across the whole day. |
-| **End-of-day chart** | | Shows your anxiety curve: the *sawtooth* of checking vs. the *habituation slope* of resisting, plus a personalised AI reflection. |
+| **Mini-game per task** | Ordinary tasks (alternate ◀ ▶ to brush, hold to scrub, 1-2-3 skincare order, mash to mop…) | Finish it and the doubt spikes immediately after. |
+| **Anxiety bar + screen effects** | Doubt feels physical: the screen darkens, static creeps in, she trembles, a heartbeat speeds up. | Wait: if you don't feed it, it peaks and fades on its own (habituation). |
+| **↻ Compulsion button** | Re-doing the task gives instant relief, but the doubt returns *higher*, and the button grows and pulses as the urge strengthens. | Each press costs clock minutes and half a heart of energy, and turns the OCD volume up. |
+| **Talk back** | The voice argues, finds loopholes, asks "what if". | Type a reply. Claude judges it with ERP principles: arguing or seeking reassurance feeds the doubt (+anxiety); accepting uncertainty starves it (−anxiety). The voice adapts and fades when you accept. |
+| **Clock + hearts** | Compulsions make me late and drain me before the day even starts. | Get out by 8:45 with energy left for work. |
+| **OCD volume** | Each compulsion strengthens the next urge; each resisted urge weakens it. | Carries across the whole morning. |
+| **End-of-morning chart** | | Your anxiety curve: the *sawtooth* of checking vs. the *slope down* of letting it be, plus a personal AI reflection. |
 
 ## AI use
 
