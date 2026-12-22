@@ -1,6 +1,7 @@
 // One More Check: a retro morning with OCD.
 import { girl, headOnly, voiceSprite, drawWorld, drawSprite, drawArrow, drawKeyHint } from "./sprites.js";
 import { initAudio, startMusic, setMuted, setMood, sfx } from "./audio.js";
+import { drawCloseup, EMIT } from "./closeups.js";
 
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -42,7 +43,7 @@ const OBJ = [
   {
     id: "outfit", at: 188, ay: 20, label: "Get dressed for work",
     task: { type: "press", title: "WARDROBE", instr: "Pajamas off. Office clothes on.", verb: "CHANGE" },
-    done() { G.outfit = "office"; burst(G.x + 8, TOP_Y + 10, "#f2c56b", 24); },
+    done() { G.outfit = "office"; fx("#f2c56b", 24); },
     after: [{ who: "LAX", text: "Blazer on. Hair done. Nobody at work can see the voice." }],
   },
   {
@@ -73,8 +74,9 @@ const OBJ = [
   },
   {
     id: "keys", at: 900, ay: 26, label: "Bag, keys, shoes", ocd: true,
-    task: { type: "steps", title: "KEYS", instr: "Press E for each step.", steps: ["Take your bag", "Put the keys in", "Shoes on"] },
-    stepFx(i) { if (i === 0) G.bagTaken = true; if (i === 1) G.keysTaken = true; if (i === 2) { G.shoesOn = true; G.feet = "o"; } },
+    task: { type: "steps", title: "KEYS", instr: "Press E for each step.", steps: ["Take your bag", "Put the keys in", "Zip it up"] },
+    stepFx(i) { if (i === 0) G.bagTaken = true; if (i === 1) G.keysTaken = true; if (i === 2) G.zipped = true; },
+    done() { G.shoesOn = true; G.feet = "o"; },
     comp: { label: "CHECK THE BAG", cost: 2, msg: "Unzip. Keys. Zip. Unzip. Still keys. Zip." },
     ok: "She didn't open the bag again. The keys were there all along.",
     chips: ["Maybe I'll be locked out. I'll handle it.", "I watched them go in, they're definitely there.", "Let me shake the bag and listen for them.", "Doubt isn't evidence. I'm leaving."],
@@ -105,6 +107,7 @@ function newGame() {
     obj: 0, clock: START, anx: 0, urge: 1, hearts: 5, comp: 0, res: 0, t: 0, et: 0,
     token: 0, busy: false, holdE: false, task: null, scene: null, dialog: null,
     samples: [], events: [], replies: [], perScene: [], parts: [], leftAt: null,
+    view: "world", fadeT: 0, compAt: -99, zipped: false, lastTask: null,
   };
 }
 
@@ -145,8 +148,11 @@ function advanceDialog() {
 }
 
 // ---------- Tasks ----------
+function setView(v) { if (G.view !== v) { G.view = v; G.fadeT = 0.4; } }
+
 function startTask() {
   const o = OBJ[G.obj];
+  setView(o.id);
   G.task = { ...o.task, p: 0, l: 0, r: 0, c: 0, step: 0, last: null, L: false, R: false, msg: "", finished: false };
   setMode("task");
   renderTask();
@@ -163,19 +169,19 @@ function taskKey(k) {
       if (t.last === k) { t.msg = "Other side!"; break; }
       t.last = k; G.dir = k === "left" ? -1 : 1;
       if (k === "left") t.l = Math.min(t.n, t.l + 1); else t.r = Math.min(t.n, t.r + 1);
-      burst(G.x + 8, TOP_Y + 10, "#ffffff", 3);
+      fx("#ffffff", 3);
       setP((t.l + t.r) / (2 * t.n));
       break;
     case "mash":
       if (k !== "E") return;
       t.c++; o.progressFx?.(Math.min(1, t.c / t.n));
-      burst(656, 124, "#d9d0c3", 2);
+      fx("#d9d0c3", 3);
       setP(t.c / t.n);
       break;
     case "sequence": {
       if (!["1", "2", "3"].includes(k)) return;
       const i = +k - 1;
-      if (i === t.step) { t.step++; burst(G.x + 8, TOP_Y + 6, t.items[i][1], 6); setP(t.step / t.items.length); }
+      if (i === t.step) { t.step++; fx(t.items[i][1], 8); setP(t.step / t.items.length); }
       else { t.step = 0; t.msg = "Wrong order. Start over from 1."; setP(0); }
       break;
     }
@@ -239,15 +245,14 @@ function renderTask() {
 function completeTask() {
   const o = OBJ[G.obj];
   o.done?.();
+  G.lastTask = { ...G.task, p: 1, msg: "" };
   G.task = null;
   sfx.task();
-  if (o.ocd) startExposure();
-  else {
-    G.obj++;
-    renderObjective();
-    toast(`✓ ${o.label.toUpperCase()}`);
-    o.after ? say(o.after) : setMode("explore");
-  }
+  if (o.ocd) return startExposure();
+  G.obj++;
+  renderObjective();
+  toast(`✓ ${o.label.toUpperCase()}`);
+  setTimeout(() => { setView("world"); o.after ? say(o.after) : setMode("explore"); }, 1100);
 }
 
 // ---------- Exposure: the core ERP loop ----------
@@ -282,6 +287,7 @@ function compulse(forced = false) {
   G.events.push({ t: G.et, type: "comp", anx: G.anx });
   G.token++; G.busy = false; $("#reply").disabled = false;
   G.anx = 18;
+  G.compAt = G.t;
   setMode("relief");
   replayCompulsion(o.id);
   sfx.compulsion();
@@ -299,14 +305,13 @@ function compulse(forced = false) {
 }
 
 function replayCompulsion(id) {
-  const cx = G.x + 8;
-  if (id === "hands" || id === "brush") burst(cx, TOP_Y + 12, "#ffffff", 14);
-  if (id === "skincare") burst(cx, TOP_Y + 6, "#f29a9a", 10);
+  if (id === "hands" || id === "brush") fx("#ffffff", 14);
+  if (id === "skincare") fx("#f29a9a", 10);
   if (id === "stove") { G.gasOn = true; setTimeout(() => (G.gasOn = false), 600); }
-  if (id === "mop") { G.spill = true; G.spillLeft = 0.25; burst(656, 124, "#d9d0c3", 10); setTimeout(() => (G.spill = false), 1600); }
-  if (id === "socks") burst(cx, 130, "#f4f0ea", 8);
+  if (id === "mop") { G.spill = true; G.spillLeft = 0.25; fx("#d9d0c3", 10); setTimeout(() => (G.spill = false), 1600); }
+  if (id === "socks") fx("#f4f0ea", 8);
   if (id === "door") { G.doorOpen = true; setTimeout(() => (G.doorOpen = false), 500); }
-  if (id === "keys") burst(cx, TOP_Y + 14, "#f2c56b", 8);
+  if (id === "keys") fx("#f2c56b", 8);
   G.bob = 1.6;
 }
 
@@ -329,6 +334,7 @@ function endScene(passed) {
   setTimeout(() => {
     G.obj++;
     renderObjective();
+    setView("world");
     if (o.id === "door") return outro();
     setMode("explore");
   }, 2600);
@@ -530,8 +536,12 @@ function drawChart() {
 }
 
 // ---------- Particles ----------
+function fx(color, n) {
+  const [x, y] = G.view === "world" ? [G.x + 8, TOP_Y + 10] : EMIT[G.view] ?? [128, 72];
+  burst(x, y, color, n);
+}
 function burst(x, y, color, n) {
-  for (let i = 0; i < n; i++) G.parts.push({ x, y, vx: (Math.random() - 0.5) * 40, vy: -10 - Math.random() * 30, life: 0.8 + Math.random() * 0.5, color });
+  for (let i = 0; i < n; i++) G.parts.push({ view: G.view, x, y, vx: (Math.random() - 0.5) * 40, vy: -10 - Math.random() * 30, life: 0.8 + Math.random() * 0.5, color });
 }
 
 // ---------- HUD ----------
@@ -632,7 +642,7 @@ function update(dt) {
 
   // hold-to-scrub
   if (G.mode === "task" && G.task?.type === "hold" && G.holdE && !G.task.finished) {
-    if (Math.random() < 0.3) burst(G.x + 8, TOP_Y + 14, "#e6f6ff", 1);
+    if (Math.random() < 0.3) fx("#e6f6ff", 1);
     setP(G.task.p + dt / G.task.dur);
     $("#task-fill").style.width = `${G.task.p * 100}%`;
   }
@@ -658,6 +668,7 @@ function update(dt) {
   for (const p of G.parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 40 * dt; p.life -= dt; }
   G.parts = G.parts.filter((p) => p.life > 0);
   if (G.bob) G.bob = Math.max(0, G.bob - dt);
+  if (G.fadeT > 0) G.fadeT = Math.max(0, G.fadeT - dt);
 
   // camera
   const [lo, hi] = G.outside ? [1040, 1064] : [0, 1040 - W];
@@ -677,6 +688,37 @@ function nearActive() {
 function render() {
   const cam = Math.round(G.cam);
   ctx.clearRect(0, 0, W, H);
+  if (G.view !== "world") renderCloseup();
+  else renderWorld(cam);
+
+  // anxiety tint + static
+  const a = G.anx / 100;
+  if (a > 0.05) {
+    ctx.fillStyle = `rgba(45, 10, 45, ${0.4 * a})`; ctx.fillRect(0, 0, W, H);
+    if (a > 0.55) { ctx.fillStyle = "rgba(0,0,0,0.5)"; for (let i = 0; i < 60 * a; i++) ctx.fillRect((Math.random() * W) | 0, (Math.random() * H) | 0, 1, 1); }
+  }
+
+  // iris transition between the house and a close-up
+  if (G.fadeT > 0) {
+    const r = Math.max(0, (1 - G.fadeT / 0.4) * 150);
+    ctx.fillStyle = "#1a0e0c"; ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.arc(W / 2, H / 2, r, 0, Math.PI * 2, true); ctx.fill("evenodd");
+  }
+
+  // bubble: over her head in the house, top-centre in a close-up
+  if (!$("#bubble").classList.contains("hidden")) {
+    const b = $("#bubble");
+    if (G.view !== "world") { b.style.left = "46%"; b.style.top = "30%"; }
+    else { b.style.left = `${clamp(((G.x + 8 - cam) / W) * 100, 26, 74)}%`; b.style.top = `${((TOP_Y - 6) / H) * 100}%`; }
+  }
+}
+
+function renderCloseup() {
+  const task = G.task ?? G.lastTask;
+  drawCloseup(ctx, G.view, { G, task, t: G.t, anx: G.anx, mode: G.mode, sinceComp: G.t - G.compAt });
+  for (const p of G.parts) if (p.view === G.view) { ctx.fillStyle = p.color; ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2); }
+}
+
+function renderWorld(cam) {
   drawWorld(ctx, cam, G);
 
   const o = OBJ[G.obj];
@@ -694,22 +736,9 @@ function render() {
     const face = G.anx > 60 ? "worry" : "open";
     drawSprite(ctx, girl({ outfit: G.outfit, feet: G.feet, frame, face }), G.x - cam + jitter, TOP_Y + bob, G.dir < 0);
   }
-  for (const p of G.parts) { ctx.fillStyle = p.color; ctx.fillRect(Math.round(p.x - cam), Math.round(p.y), 2, 2); }
+  for (const p of G.parts) if (p.view === "world") { ctx.fillStyle = p.color; ctx.fillRect(Math.round(p.x - cam), Math.round(p.y), 2, 2); }
   if (nearActive()) drawKeyHint(ctx, (G.asleep ? 30 : G.x + 8) - cam, (G.asleep ? 50 : TOP_Y - 14), "E");
 
-  // anxiety tint + static
-  const a = G.anx / 100;
-  if (a > 0.05) {
-    ctx.fillStyle = `rgba(45, 10, 45, ${0.4 * a})`; ctx.fillRect(0, 0, W, H);
-    if (a > 0.55) { ctx.fillStyle = "rgba(0,0,0,0.5)"; for (let i = 0; i < 60 * a; i++) ctx.fillRect((Math.random() * W) | 0, (Math.random() * H) | 0, 1, 1); }
-  }
-
-  // bubble follows her head
-  if (!$("#bubble").classList.contains("hidden")) {
-    const b = $("#bubble");
-    b.style.left = `${clamp(((G.x + 8 - cam) / W) * 100, 26, 74)}%`;
-    b.style.top = `${((TOP_Y - 6) / H) * 100}%`;
-  }
 }
 
 // ---------- Audio ----------
