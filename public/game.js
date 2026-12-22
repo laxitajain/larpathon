@@ -803,6 +803,6 @@ $("#btn-replay").onclick = start;
 $("#title-girl").getContext("2d").drawImage(girl({ outfit: "pj" }), 0, 0);
 $("#title-voice").getContext("2d").drawImage(voiceSprite(), 0, 0);
 $("#voice-face").getContext("2d").drawImage(voiceSprite(), 0, 0);
-setAi(true);
+setAi(!new URLSearchParams(location.search).has("offline")); // ?offline = built-in thoughts, no API credits
 requestAnimationFrame(tick);
 window.__G = () => G; window.__OBJ = OBJ;
