@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>One More Check: a day inside my OCD</title>
+  <meta name="description" content="A playable game about OCD compulsions (re-washing, re-checking locks, rewatching reels) and how resisting them actually works." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔁</text></svg>" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div id="vignette"></div>
+
+  <!-- TITLE -->
+  <section id="screen-title" class="screen active">
+    <div class="card title-card">
+      <p class="eyebrow">LARPATHON · a real problem, playable</p>
+      <h1>One More Check</h1>
+      <p class="lede">A day inside my OCD.</p>
+      <p>I wash my hands, then wash them again. I lock my drawer, walk away, and come back to tug the lock. I close the door and check the handle once, five times. At night I rewatch reels until they feel <em>“just right.”</em></p>
+      <p>In this game an AI plays the voice in my head. Every compulsion makes the anxiety go away <strong>right now</strong>, and makes it come back <strong>louder</strong>. The only way out is slower: sit with the doubt and let it fade.</p>
+      <div class="how">
+        <div><span>🔁</span><b>Do the compulsion</b><small>instant relief, costs time, urge grows</small></div>
+        <div><span>🫁</span><b>Sit with it</b><small>anxiety peaks, then fades on its own</small></div>
+        <div><span>💬</span><b>Talk back</b><small>the AI judges your reply. Arguing feeds it, accepting starves it</small></div>
+      </div>
+      <button id="btn-start" class="primary big">Start my day</button>
+      <p class="fine">Made by someone who lives with OCD. A game, not medical advice. <span id="ai-status"></span></p>
+    </div>
+  </section>
+
+  <!-- INTERSTITIAL -->
+  <section id="screen-inter" class="screen">
+    <div class="card inter-card">
+      <p class="eyebrow" id="inter-time">8:00 AM</p>
+      <h2 id="inter-title">Wash hands</h2>
+      <p id="inter-text"></p>
+      <button id="btn-inter" class="primary">Go</button>
+    </div>
+  </section>
+
+  <!-- GAME -->
+  <section id="screen-game" class="screen">
+    <header id="hud">
+      <div class="hud-block">
+        <small id="hud-clock-label">Class at 9:30 AM</small>
+        <div id="hud-clock" class="mono">7:50 AM</div>
+      </div>
+      <div class="hud-block grow">
+        <small>Anxiety</small>
+        <div class="meter"><div id="anx-fill"></div><span id="anx-num">0</span></div>
+      </div>
+      <div class="hud-block">
+        <small>OCD volume</small>
+        <div id="hud-urge" class="mono">●●○○○</div>
+      </div>
+      <div class="hud-block">
+        <small>Checked / Resisted</small>
+        <div class="mono"><span id="hud-comp">0</span> / <span id="hud-res">0</span></div>
+      </div>
+      <button id="btn-mute" title="Heartbeat sound">🔊</button>
+    </header>
+
+    <main id="stage">
+      <div id="echoes"></div>
+      <div id="scene-art"></div>
+      <p id="scene-instruction"></p>
+      <div id="task-controls"></div>
+
+      <div id="thought-wrap" class="hidden">
+        <div id="thought" class="thought"><span id="thought-text">…</span></div>
+        <div id="verdict" class="verdict hidden"></div>
+      </div>
+
+      <div id="exposure-controls" class="hidden">
+        <button id="btn-compulse" class="compulse">🔁 <span id="compulse-label">Check again</span></button>
+        <div class="resist-box">
+          <form id="reply-form" autocomplete="off">
+            <input id="reply" maxlength="200" placeholder="Talk back to the thought… (or just wait)" />
+            <button type="submit" class="primary">Reply</button>
+          </form>
+          <div id="chips"></div>
+          <p class="hint" id="resist-hint">Not doing anything <em>is</em> resisting. Watch the meter.</p>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <!-- END -->
+  <section id="screen-end" class="screen">
+    <div class="card end-card">
+      <p class="eyebrow">End of day</p>
+      <h2 id="end-title">How the day went</h2>
+      <div id="end-stats" class="stats"></div>
+      <div class="chart-wrap">
+        <canvas id="chart" width="900" height="260"></canvas>
+        <p class="legend"><span class="dot red"></span>compulsion <span class="dot green"></span>urge passed on its own · see the sawtooth? every check buys a few seconds of relief and a bigger spike.</p>
+      </div>
+      <div id="recap" class="recap"><p class="muted">The voice is writing your day's reflection…</p></div>
+      <details class="erp">
+        <summary>Why “sitting with it” works (ERP)</summary>
+        <p>Exposure and Response Prevention is the main evidence-based therapy for OCD. A compulsion teaches your brain “that was dangerous, and checking saved you,” so the next doubt is stronger. When you let the anxiety peak and fall without checking, your brain learns the doubt is survivable. That is <b>habituation</b>, and the urge gets quieter over time.</p>
+        <p>If OCD is taking hours of your day, talk to a professional. In India: <b>Tele-MANAS 14416</b> (free, 24×7) or <b>iCall 9152987821</b>.</p>
+      </details>
+      <button id="btn-replay" class="primary">Play the day again</button>
+    </div>
+  </section>
+
+  <script type="module" src="/game.js"></script>
+</body>
+</html>
